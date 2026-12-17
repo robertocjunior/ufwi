@@ -187,6 +187,56 @@ func (c *Client) Delete(ctx context.Context, r Rule) (string, error) {
 	return firstLine(out), err
 }
 
+// ErrNotSame means the rebuilt arguments of a rule do not match the rule ufw
+// has (checked with --dry-run before removing it).
+var ErrNotSame = errors.New("ufw.err_not_same")
+
+// Verify checks with `ufw --dry-run` that spec describes a rule ufw already
+// has: ufw answers "Skipping adding existing rule" and changes nothing else.
+func (c *Client) Verify(ctx context.Context, spec []string) error {
+	if err := ValidSpec(spec); err != nil {
+		return err
+	}
+	out, err := c.ufw(ctx, append([]string{"--dry-run"}, spec...)...)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(out, "Skipping adding existing rule") ||
+		strings.Contains(out, "Rule added") || strings.Contains(out, "Rule updated") || strings.Contains(out, "Rule inserted") {
+		return ErrNotSame
+	}
+	return nil
+}
+
+// AddSpec adds a rule from its arguments, inserted at position when > 0. If
+// the position is no longer valid, the rule is appended instead.
+func (c *Client) AddSpec(ctx context.Context, spec []string, position int) (string, error) {
+	if err := ValidSpec(spec); err != nil {
+		return "", err
+	}
+	if position > 0 {
+		args := append([]string{"insert", strconv.Itoa(position)}, spec...)
+		out, err := c.ufw(ctx, args...)
+		var ue *Error
+		if err == nil || !errors.As(err, &ue) || !strings.Contains(ue.Msg, "position") {
+			return firstLine(out), err
+		}
+	}
+	out, err := c.ufw(ctx, spec...)
+	return firstLine(out), err
+}
+
+// SetLogging sets ufw's logging level ("off", "low", "medium", "high", "full").
+func (c *Client) SetLogging(ctx context.Context, level string) (string, error) {
+	switch level {
+	case "off", "low", "medium", "high", "full":
+	default:
+		return "", errors.New("ufw: invalid logging level")
+	}
+	out, err := c.ufw(ctx, "logging", level)
+	return firstLine(out), err
+}
+
 // Enable turns the firewall on (without ufw's interactive question).
 func (c *Client) Enable(ctx context.Context) (string, error) {
 	out, err := c.ufw(ctx, "--force", "enable")

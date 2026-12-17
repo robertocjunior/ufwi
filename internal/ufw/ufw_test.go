@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -355,5 +356,131 @@ func TestLimitedBuffer(t *testing.T) {
 	n, _ := b.Write([]byte("abcdef"))
 	if n != 6 || b.String() != "abcd" {
 		t.Fatalf("n=%d s=%q", n, b.String())
+	}
+}
+
+func TestSpecFromRule(t *testing.T) {
+	rules := ParseNumbered(numbered)
+	cases := map[int]string{
+		0: "allow in proto tcp from any to any port 22 comment ssh",
+		1: "allow in proto tcp from 203.0.113.0/24 to any port 80,443 comment web",
+		2: "deny in on eth0 from 203.0.113.9 to any",
+		3: "allow out from any to any port 53",
+		4: "limit in log from any to any app OpenSSH",
+		6: "reject in proto tcp from 10.0.0.0/8 to 10.0.0.5 port 8080",
+		7: "deny out log-all proto tcp from any to any port 25 comment smtp",
+	}
+	for i, want := range cases {
+		got, err := SpecFromRule(rules[i])
+		if err != nil || strings.Join(got, " ") != want {
+			t.Errorf("rule %d: %q %v, want %q", i, got, err, want)
+		}
+	}
+	if _, err := SpecFromRule(rules[8]); !errors.Is(err, ErrRoute) {
+		t.Errorf("route rule: %v", err)
+	}
+	r := Rule{To: "Nginx Full", Action: "ALLOW", Direction: "IN", From: "Anywhere"}
+	if got, _ := SpecFromRule(r); strings.Join(got, "|") != "allow|in|from|any|to|any|app|Nginx Full" {
+		t.Errorf("app with space: %q", got)
+	}
+	r = Rule{To: "Anywhere/udp", Action: "ALLOW", Direction: "IN", From: "Anywhere/udp"}
+	if got, _ := SpecFromRule(r); strings.Join(got, " ") != "allow in proto udp from any to any" {
+		t.Errorf("proto only: %q", got)
+	}
+	added := ParseAdded("ufw allow 22/tcp comment 'x'\n")[0]
+	if got, _ := SpecFromRule(added); strings.Join(got, " ") != "allow 22/tcp comment x" {
+		t.Errorf("inactive spec: %q", got)
+	}
+	bad := Rule{To: "22/tcp", Action: "ALLOW", Direction: "IN", From: "Anywhere", Comment: "it's"}
+	if _, err := SpecFromRule(bad); err == nil {
+		t.Error("quote in comment must be refused")
+	}
+}
+
+func TestValidSpec(t *testing.T) {
+	for _, s := range [][]string{
+		nil, {"open", "22"}, {"allow", "--force"}, {"allow", "22;rm"[:2], "$(x)"}, {"allow", "a\x1b"}, {"route"},
+	} {
+		if ValidSpec(s) == nil {
+			t.Errorf("%q accepted", s)
+		}
+	}
+	if ValidSpec([]string{"route", "allow", "in", "on", "eth0"}) != nil || ValidSpec([]string{"allow", "22", "comment", "a b"}) != nil {
+		t.Error("valid specs refused")
+	}
+}
+
+func TestVerifyAndAddSpec(t *testing.T) {
+	f := &fakeRun{answers: map[string]string{
+		"--dry-run allow 22": "Skipping adding existing rule\nSkipping adding existing rule (v6)\n",
+		"--dry-run allow 23": "Rule added\n",
+		"insert 9 allow 22":  "",
+		"insert 2 allow 22":  "Rule inserted\n",
+		"allow 22":           "Rule added\n",
+	}, fail: map[string]string{"insert 9 allow 22": "ERROR: Invalid position '9'\n"}}
+	c := &Client{Run: f.run, UFW: "ufw"}
+	ctx := context.Background()
+	if err := c.Verify(ctx, []string{"allow", "22"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Verify(ctx, []string{"allow", "23"}); !errors.Is(err, ErrNotSame) {
+		t.Fatalf("missing rule: %v", err)
+	}
+	if out, err := c.AddSpec(ctx, []string{"allow", "22"}, 2); err != nil || out != "Rule inserted" {
+		t.Fatal(out, err)
+	}
+	if out, err := c.AddSpec(ctx, []string{"allow", "22"}, 9); err != nil || out != "Rule added" {
+		t.Fatalf("invalid position falls back to append: %q %v", out, err)
+	}
+	if _, err := c.AddSpec(ctx, []string{"--force", "reset"}, 0); err == nil {
+		t.Fatal("unsafe spec ran")
+	}
+	if _, err := c.SetLogging(ctx, "verbose; rm"); err == nil {
+		t.Fatal("bad level")
+	}
+}
+
+func TestParseLog(t *testing.T) {
+	text := "Dec 17 10:00:00 vps kernel: [ 12.345] [UFW BLOCK] IN=eth0 OUT= MAC=aa SRC=203.0.113.9 DST=10.0.0.2 LEN=60 PROTO=TCP SPT=5000 DPT=3306 WINDOW=1 SYN\n" +
+		"2026-12-17T10:00:01-0300 vps kernel: [UFW AUDIT INVALID] IN=eth0 OUT= SRC=2001:db8::1 DST=2001:db8::2 PROTO=UDP SPT=53 DPT=53\n" +
+		"2026-12-17T10:00:02-0300 vps kernel: something else\n" +
+		"2026-12-17T10:00:03-0300 vps kernel: [UFW ALLOW] IN= OUT=eth0 SRC=10.0.0.2 DST=1.1.1.1 PROTO=ICMP\n"
+	es := ParseLog(text, 10)
+	if len(es) != 3 {
+		t.Fatalf("got %d", len(es))
+	}
+	if es[0].Action != "ALLOW" || es[0].Out != "eth0" || es[0].Proto != "ICMP" {
+		t.Errorf("newest first: %+v", es[0])
+	}
+	if es[1].Action != "AUDIT INVALID" || es[1].Src != "2001:db8::1" || es[1].Time != "2026-12-17T10:00:01-0300" {
+		t.Errorf("%+v", es[1])
+	}
+	if es[2].Time != "Dec 17 10:00:00" || es[2].DPort != "3306" || es[2].In != "eth0" {
+		t.Errorf("syslog format: %+v", es[2])
+	}
+	if len(ParseLog(text, 1)) != 1 {
+		t.Error("limit")
+	}
+}
+
+func TestLogsReadsFileTail(t *testing.T) {
+	dir := t.TempDir()
+	orig := LogFile
+	t.Cleanup(func() { LogFile = orig })
+	LogFile = dir + "/ufw.log"
+	line := "Dec 17 10:00:00 vps kernel: [UFW BLOCK] IN=eth0 SRC=1.2.3.4 DST=5.6.7.8 PROTO=TCP DPT=22\n"
+	if err := os.WriteFile(LogFile, []byte(strings.Repeat("x", maxLogTail)+"\n"+line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	es, src, err := (&Client{}).Logs(context.Background())
+	if err != nil || src != SourceFile || len(es) != 1 || es[0].Src != "1.2.3.4" {
+		t.Fatalf("%v %q %v", es, src, err)
+	}
+	link := dir + "/link.log"
+	if err := os.Symlink(LogFile, link); err == nil {
+		LogFile = link
+		if _, _, err := (&Client{}).Logs(context.Background()); err == nil {
+			t.Error("symlinked log must not be followed")
+		}
 	}
 }

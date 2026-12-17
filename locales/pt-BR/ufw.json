@@ -8,5 +8,9 @@
   "ufw.err_family": "Origem e destino precisam ser ambos IPv4 ou ambos IPv6.",
   "ufw.err_comment": "O comentário aceita até {max} caracteres imprimíveis, sem aspas nem barra invertida.",
   "ufw.err_position": "Posição inválida.",
-  "ufw.err_limit_in": "Limitar só funciona para tráfego de entrada."
+  "ufw.err_limit_in": "Limitar só funciona para tráfego de entrada.",
+  "ufw.err_route": "Regras de rota (forward) não podem ser desativadas pelo ufwi.",
+  "ufw.err_rebuild": "O ufwi não conseguiu reconstruir esta regra como comando do ufw, então não pode desativá-la com segurança.",
+  "ufw.err_not_same": "A regra reconstruída não é igual à do ufw (verificado com --dry-run). Nada foi alterado.",
+  "ufw.err_no_log": "Nenhum log encontrado: /var/log/ufw.log não existe e o journalctl não está instalado."
 }

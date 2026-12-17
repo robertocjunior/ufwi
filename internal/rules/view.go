@@ -56,8 +56,12 @@ func isRightClick(e tea.MouseMsg) bool {
 // View implements tea.Model.
 func (m Model) View() string {
 	W := m.layoutW()
-	lines := []string{m.renderTopBar(W), m.renderToolbar(W)}
-	lines = append(lines, m.renderTable(W)...)
+	lines := []string{m.renderTopBar(W), m.renderTabs(W), m.renderToolbar(W)}
+	if m.tab == tabLogs {
+		lines = append(lines, m.renderLogTable(W)...)
+	} else {
+		lines = append(lines, m.renderTable(W)...)
+	}
 	if len(m.docker) > 0 {
 		lines = append(lines, m.renderDockerBar(W))
 	}
@@ -75,6 +79,8 @@ func (m Model) View() string {
 		out = m.overlayCentered(out, m.detailsView())
 	case m.dockerOpen:
 		out = m.overlayCentered(out, m.dockerView())
+	case m.tab == tabLogs && m.logs.details != nil:
+		out = m.overlayCentered(out, m.logDetailsView())
 	}
 	if m.helpOpen {
 		out = m.overlayCentered(out, m.helpView())
@@ -130,9 +136,36 @@ func policy(p string) string {
 	return ui.Sanitize(p)
 }
 
+// renderTabs draws the tab bar ("1 Rules  2 Logs").
+func (m Model) renderTabs(W int) string {
+	names := []string{i18n.T("tab.rules"), i18n.T("tab.logs")}
+	parts := make([]string, 0, len(names))
+	for i, n := range names {
+		label := " " + itoa(i+1) + " " + n + " "
+		if i == tabRules && len(m.disabled) > 0 {
+			label = " " + itoa(i+1) + " " + n + " (" + i18n.N("tab.disabled_count", len(m.disabled)) + ") "
+		}
+		st := tabStyle
+		if i == m.tab {
+			st = tabActive
+		}
+		parts = append(parts, zone.Mark(m.tabID(i), st.Render(label)))
+	}
+	return fit(strings.Join(parts, " "), W)
+}
+
+func (m Model) tabID(i int) string { return m.prefix + "tab:" + itoa(i) }
+
+func (m Model) currentTools() []tool {
+	if m.tab == tabLogs {
+		return m.logTools()
+	}
+	return m.tools()
+}
+
 func (m Model) renderToolbar(W int) string {
-	parts := make([]string, 0, len(m.tools()))
-	for _, t := range m.tools() {
+	parts := make([]string, 0, len(m.currentTools()))
+	for _, t := range m.currentTools() {
 		label := i18n.T(t.label)
 		parts = append(parts, zone.Mark(m.toolID(t.id), toolBtn.Render(label+" "+infoStyle.Inherit(toolBtn).UnsetPadding().Render(t.key))))
 	}
@@ -158,6 +191,10 @@ func (m Model) renderTable(W int) []string {
 	rules := m.rules()
 	for slot := 0; slot < h; slot++ {
 		i := m.offset + slot
+		if d, _, ok := m.disabledAt(i); ok {
+			out = append(out, zone.Mark(m.rowID(i), m.renderDisabledRow(i, d, W, num, to, act, from, com)))
+			continue
+		}
 		if i >= len(rules) {
 			line := ""
 			if slot == 0 {
@@ -180,6 +217,23 @@ func (m Model) emptyText(W int) string {
 	default:
 		return infoStyle.Render(ui.Truncate(" "+i18n.T("rules.empty"), W))
 	}
+}
+
+// renderDisabledRow draws a disabled rule: dimmed and struck through.
+func (m Model) renderDisabledRow(i int, d config.DisabledRule, W, num, to, act, from, com int) string {
+	action := d.Action
+	if d.Direction != "" {
+		action += " " + d.Direction
+	}
+	comment := i18n.T("rules.off_tag")
+	if d.Comment != "" {
+		comment += " · " + d.Comment
+	}
+	plain := cell("off", num) + " " + cell(d.To, to) + " " + cell(action, act) + " " + cell(d.From, from) + " " + cell(comment, com)
+	if i == m.cursor {
+		return ui.Selected.Faint(true).Render(padRight(plain, W))
+	}
+	return offStyle.Render(padRight(fit(plain, W), W))
 }
 
 func (m Model) renderRow(i int, r ufw.Rule, W, num, to, act, from, com int) string {
@@ -211,7 +265,17 @@ func (m Model) renderDockerBar(W int) string {
 }
 
 func (m Model) renderStatus(W int) string {
-	right := infoStyle.Render(i18n.N("rules.count", len(m.rules())))
+	count := i18n.N("rules.count", len(m.rules()))
+	if len(m.disabled) > 0 {
+		count += " · " + i18n.N("rules.disabled_count", len(m.disabled))
+	}
+	if m.tab == tabLogs {
+		count = i18n.N("logs.count", len(m.logs.visible()))
+		if src := m.logSourceText(); src != "" {
+			count += " · " + src
+		}
+	}
+	right := infoStyle.Render(count)
 	var left string
 	switch {
 	case m.busy != "":
@@ -222,6 +286,8 @@ func (m Model) renderStatus(W int) string {
 			st = ui.ErrStyle
 		}
 		left = st.Render(ui.Sanitize(m.msg))
+	case m.tab == tabLogs:
+		left = infoStyle.Render(i18n.T("logs.hints"))
 	default:
 		left = infoStyle.Render(i18n.T("rules.hints"))
 	}
@@ -252,6 +318,31 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 			m.dockerOpen = false
 		}
 		return m, nil
+	case m.tab == tabLogs && m.logs.details != nil:
+		return m.logsMouse(e)
+	}
+
+	if isClick(e) {
+		for i := 0; i < numTabs; i++ {
+			if inZone(m.tabID(i), e) {
+				return m.setTab(i)
+			}
+		}
+		for _, t := range m.currentTools() {
+			if inZone(m.toolID(t.id), e) {
+				return m.runTool(t.id)
+			}
+		}
+		if m.updateTag != "" && inZone(m.updateBadgeID(), e) {
+			return m, func() tea.Msg { return OpenUpdaterMsg{UseCached: true} }
+		}
+		if len(m.docker) > 0 && inZone(m.dockerBarID(), e) {
+			m.dockerOpen = true
+			return m, nil
+		}
+	}
+	if m.tab == tabLogs {
+		return m.logsMouse(e)
 	}
 
 	if e.Action == tea.MouseActionPress {
@@ -275,21 +366,9 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 	if !isClick(e) {
 		return m, nil
 	}
-	for _, t := range m.tools() {
-		if inZone(m.toolID(t.id), e) {
-			return m.runTool(t.id)
-		}
-	}
-	if m.updateTag != "" && inZone(m.updateBadgeID(), e) {
-		return m, func() tea.Msg { return OpenUpdaterMsg{UseCached: true} }
-	}
-	if len(m.docker) > 0 && inZone(m.dockerBarID(), e) {
-		m.dockerOpen = true
-		return m, nil
-	}
 	if i, ok := m.rowAt(e); ok {
 		t := now()
-		double := i == m.lastClickRow && t.Sub(m.lastClick).Milliseconds() <= int64(config.Get().DoubleClickMs)
+		double := i == m.lastClickRow && t.Sub(m.lastClick).Milliseconds() <= int64(doubleClickMs())
 		m.cursor, m.lastClick, m.lastClickRow = i, t, i
 		if double {
 			m.lastClickRow = -1
@@ -302,7 +381,7 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) rowAt(e tea.MouseMsg) (int, bool) {
-	end := min(m.offset+m.rowsH(), len(m.rules()))
+	end := min(m.offset+m.rowsH(), m.nRows())
 	for i := m.offset; i < end; i++ {
 		if inZone(m.rowID(i), e) {
 			return i, true
@@ -327,9 +406,21 @@ func (m Model) runTool(id string) (Model, tea.Cmd) {
 		return m, nil
 	case "quit":
 		return m, tea.Quit
+	case "lfilter":
+		m.logs.filter = (m.logs.filter + 1) % numFilters
+		m.logs.cursor, m.logs.offset = 0, 0
+		return m, nil
+	case "llive":
+		return m.toggleLive()
+	case "lreload":
+		return m.loadLogs()
+	case "llogging":
+		return m.logsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("L")})
 	}
 	return m, nil
 }
+
+func doubleClickMs() int { return config.Get().DoubleClickMs }
 
 // ruleLine is a one-line, sanitized description of r.
 func ruleLine(r ufw.Rule) string {

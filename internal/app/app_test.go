@@ -31,10 +31,14 @@ func (stub) Disable(context.Context) (string, error)                  { return "
 func (stub) Reload(context.Context) (string, error)                   { return "", nil }
 func (stub) DockerPorts(context.Context) ([]ufw.PublishedPort, error) { return nil, nil }
 func (stub) SSH(context.Context) ufw.SSHContext                       { return ufw.SSHContext{Ports: []int{22}} }
+func (stub) Verify(context.Context, []string) error                   { return nil }
+func (stub) AddSpec(context.Context, []string, int) (string, error)   { return "", nil }
+func (stub) SetLogging(context.Context, string) (string, error)       { return "", nil }
+func (stub) Logs(context.Context) ([]ufw.LogEntry, string, error)     { return nil, "", nil }
 
 func TestHostsSettingsPanel(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	var m tea.Model = New(stub{}, Options{Version: "dev"})
+	var m tea.Model = New(stub{}, nil, Options{Version: "dev"})
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 90, Height: 24})
 	m, _ = m.Update(rules.OpenSettingsMsg{})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "Settings") {
@@ -47,7 +51,7 @@ func TestHostsSettingsPanel(t *testing.T) {
 }
 
 func TestHostsUpdater(t *testing.T) {
-	var m tea.Model = New(stub{}, Options{Version: "dev"})
+	var m tea.Model = New(stub{}, nil, Options{Version: "dev"})
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 90, Height: 24})
 	m, _ = m.Update(rules.OpenUpdaterMsg{})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "development build") {

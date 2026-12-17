@@ -44,10 +44,10 @@ type Model struct {
 	availUpdate *updater.Release
 }
 
-// New creates the root model over backend.
-func New(backend rules.Backend, opts Options) Model {
+// New creates the root model over backend; store keeps the disabled rules.
+func New(backend rules.Backend, store rules.Store, opts Options) Model {
 	return Model{
-		screen: rules.New(backend),
+		screen: rules.New(backend, store),
 		opts:   opts,
 	}
 }

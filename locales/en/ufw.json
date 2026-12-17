@@ -8,5 +8,9 @@
   "ufw.err_family": "Source and destination must both be IPv4 or both IPv6.",
   "ufw.err_comment": "The comment accepts up to {max} printable characters, without quotes or backslashes.",
   "ufw.err_position": "Invalid position.",
-  "ufw.err_limit_in": "Limit only works for incoming traffic."
+  "ufw.err_limit_in": "Limit only works for incoming traffic.",
+  "ufw.err_route": "Route (forward) rules cannot be disabled by ufwi.",
+  "ufw.err_rebuild": "ufwi could not rebuild this rule as a ufw command, so it cannot disable it safely.",
+  "ufw.err_not_same": "The rebuilt rule does not match the one in ufw (checked with --dry-run). Nothing was changed.",
+  "ufw.err_no_log": "No log found: /var/log/ufw.log does not exist and journalctl is not installed."
 }

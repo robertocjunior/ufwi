@@ -240,3 +240,183 @@ func checkComment(s string) error {
 	}
 	return nil
 }
+
+// ErrRoute means route (forward) rules, which ufwi cannot rebuild.
+var ErrRoute = errors.New("ufw.err_route")
+
+// ErrRebuild means a listed rule could not be turned back into ufw arguments.
+var ErrRebuild = errors.New("ufw.err_rebuild")
+
+// SpecFromRule rebuilds the ufw arguments of a listed rule (without
+// position), so the rule can be removed and added back later. Rules read
+// from `ufw show added` already carry them.
+func SpecFromRule(r Rule) ([]string, error) {
+	if len(r.Spec) > 0 {
+		if r.Spec[0] == "route" {
+			return nil, ErrRoute
+		}
+		return append([]string(nil), r.Spec...), nil
+	}
+	if r.Direction == "FWD" {
+		return nil, ErrRoute
+	}
+	dst, inIface, err := parseEndpoint(r.To)
+	if err != nil {
+		return nil, err
+	}
+	src, outIface, err := parseEndpoint(r.From)
+	if err != nil {
+		return nil, err
+	}
+	proto := dst.proto
+	if proto == "" {
+		proto = src.proto
+	}
+	if (dst.proto != "" && src.proto != "" && dst.proto != src.proto) || inIface != "" && outIface != "" {
+		return nil, ErrRebuild
+	}
+	a := []string{strings.ToLower(r.Action)}
+	switch {
+	case inIface != "":
+		a = append(a, "in", "on", inIface)
+	case outIface != "":
+		a = append(a, "out", "on", outIface)
+	case r.Direction == "OUT":
+		a = append(a, "out")
+	default:
+		a = append(a, "in")
+	}
+	if r.Log != "" {
+		a = append(a, r.Log)
+	}
+	if proto != "" && dst.app == "" && src.app == "" {
+		a = append(a, "proto", proto)
+	}
+	a = append(a, "from", src.addr)
+	a = src.appendPort(a)
+	a = append(a, "to", dst.addr)
+	a = dst.appendPort(a)
+	if r.Comment != "" {
+		a = append(a, "comment", r.Comment)
+	}
+	if err := ValidSpec(a); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// endpoint is one side (source or destination) of a listed rule.
+type endpoint struct {
+	addr  string // "any" or an address/prefix
+	port  string
+	proto string
+	app   string
+}
+
+func (e endpoint) appendPort(a []string) []string {
+	switch {
+	case e.app != "":
+		return append(a, "app", e.app)
+	case e.port != "":
+		return append(a, "port", e.port)
+	}
+	return a
+}
+
+// parseEndpoint reads a column of `ufw status numbered`: "Anywhere",
+// "Anywhere/tcp", "22/tcp", "203.0.113.0/24 22/tcp", "OpenSSH", "Nginx Full",
+// each optionally followed by " (v6)" and " on IFACE".
+func parseEndpoint(s string) (endpoint, string, error) {
+	e := endpoint{addr: "any"}
+	iface := ""
+	f := strings.Fields(s)
+	if i := indexOf(f, "on"); i >= 0 {
+		if i+2 != len(f) {
+			return e, "", ErrRebuild
+		}
+		iface = f[i+1]
+		f = f[:i]
+	}
+	var rest []string
+	for _, t := range f {
+		if t != "(v6)" {
+			rest = append(rest, t)
+		}
+	}
+	if len(rest) == 0 {
+		return e, "", ErrRebuild
+	}
+	first := rest[0]
+	switch {
+	case first == "Anywhere" || strings.HasPrefix(first, "Anywhere/"):
+		if _, p, ok := strings.Cut(first, "/"); ok {
+			e.proto = p
+		}
+		rest = rest[1:]
+	default:
+		if p, err := parseAddr(first); err == nil && p.IsValid() {
+			e.addr = first
+			rest = rest[1:]
+		}
+	}
+	if len(rest) > 0 {
+		if mt := portTokRe.FindStringSubmatch(rest[0]); mt != nil && len(rest) == 1 {
+			e.port, e.proto = mt[1], mt[2]
+		} else {
+			e.app = strings.Join(rest, " ")
+		}
+	}
+	if iface != "" && !validIface(iface) {
+		return e, "", ErrRebuild
+	}
+	return e, iface, nil
+}
+
+func validIface(s string) bool {
+	if s == "" || len(s) > 15 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_' || r == '@' || r == '+') {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidSpec checks rule arguments read back from disk before ufw runs them:
+// a known action first, no option-like words, bounded and printable.
+func ValidSpec(a []string) error {
+	if len(a) == 0 || len(a) > 40 {
+		return ErrRebuild
+	}
+	start := 0
+	if a[0] == "route" {
+		start = 1
+	}
+	if start >= len(a) {
+		return ErrRebuild
+	}
+	switch a[start] {
+	case "allow", "deny", "reject", "limit":
+	default:
+		return ErrRebuild
+	}
+	for i, t := range a {
+		if t == "" || len(t) > 128 || strings.HasPrefix(t, "-") {
+			return ErrRebuild
+		}
+		if i > 0 && a[i-1] == "comment" {
+			if checkComment(t) != nil {
+				return ErrRebuild
+			}
+			continue
+		}
+		for _, r := range t {
+			if !unicode.IsPrint(r) || r == '\'' || r == '"' || r == '\\' || r == '`' || r == '$' {
+				return ErrRebuild
+			}
+		}
+	}
+	return nil
+}

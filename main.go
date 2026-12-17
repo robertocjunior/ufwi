@@ -12,6 +12,7 @@ import (
 	"github.com/robertocjunior/ufwi/internal/cli"
 	"github.com/robertocjunior/ufwi/internal/config"
 	"github.com/robertocjunior/ufwi/internal/i18n"
+	"github.com/robertocjunior/ufwi/internal/rules"
 	"github.com/robertocjunior/ufwi/internal/settings"
 	"github.com/robertocjunior/ufwi/internal/ufw"
 	"github.com/robertocjunior/ufwi/internal/ui"
@@ -111,7 +112,7 @@ func run() int {
 	if cfg.MouseHover {
 		mouse = tea.WithMouseAllMotion()
 	}
-	_, err = tea.NewProgram(app.New(client, app.Options{
+	_, err = tea.NewProgram(app.New(client, rules.FileStore{Path: config.DisabledPath()}, app.Options{
 		Version:      version,
 		Codename:     codename,
 		ConfigPath:   cfgPath,

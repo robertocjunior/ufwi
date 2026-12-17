@@ -27,6 +27,10 @@ type Backend interface {
 	Disable(ctx context.Context) (string, error)
 	Reload(ctx context.Context) (string, error)
 	DockerPorts(ctx context.Context) ([]ufw.PublishedPort, error)
+	Verify(ctx context.Context, spec []string) error
+	AddSpec(ctx context.Context, spec []string, position int) (string, error)
+	SetLogging(ctx context.Context, level string) (string, error)
+	Logs(ctx context.Context) ([]ufw.LogEntry, string, error)
 	SSH(ctx context.Context) ufw.SSHContext
 }
 
@@ -48,11 +52,13 @@ type (
 // Internal messages.
 type (
 	statusMsg struct {
-		id     int
-		st     ufw.Status
-		err    error
-		docker []ufw.PublishedPort
-		ssh    *ufw.SSHContext
+		id       int
+		st       ufw.Status
+		err      error
+		docker   []ufw.PublishedPort
+		ssh      *ufw.SSHContext
+		disabled []config.DisabledRule
+		storeErr error
 	}
 	opDoneMsg struct {
 		id  int
@@ -69,6 +75,9 @@ var now = time.Now
 type Model struct {
 	prefix  string
 	backend Backend
+	store   Store
+	tab     int
+	logs    logState
 
 	width, height int
 
@@ -80,6 +89,8 @@ type Model struct {
 	ssh     ufw.SSHContext
 	sshDone bool
 	docker  []ufw.PublishedPort
+
+	disabled []config.DisabledRule
 
 	cursor, offset int
 
@@ -103,11 +114,12 @@ type Model struct {
 	menu       *ctxMenu
 }
 
-// New creates the screen using backend.
-func New(backend Backend) Model {
+// New creates the screen using backend; store keeps the disabled rules.
+func New(backend Backend, store Store) Model {
 	return Model{
 		prefix:       zone.NewPrefix(),
 		backend:      backend,
+		store:        store,
 		width:        80,
 		height:       24,
 		loading:      true,
@@ -140,12 +152,15 @@ func (m Model) ApplyConfig(c config.Config) (Model, tea.Cmd) {
 func (m Model) Status() ufw.Status { return m.st }
 
 func (m Model) loadCmd(id int, withSSH bool) tea.Cmd {
-	b := m.backend
+	b, store := m.backend, m.store
 	docker := config.Get().DockerCheck
 	return func() tea.Msg {
 		ctx := context.Background()
 		st, err := b.Status(ctx)
 		msg := statusMsg{id: id, st: st, err: err}
+		if store != nil {
+			msg.disabled, msg.storeErr = store.Load()
+		}
 		if docker {
 			msg.docker, _ = b.DockerPorts(ctx)
 		}
@@ -169,7 +184,7 @@ func (m Model) layoutH() int { return max(m.height, minHeight) }
 
 // rowsH is the number of table rows on screen.
 func (m Model) rowsH() int {
-	h := m.layoutH() - 4 // top bar, toolbar, table header, status line
+	h := m.layoutH() - 5 // top bar, tabs, toolbar, table header, status line
 	if len(m.docker) > 0 {
 		h--
 	}
@@ -179,7 +194,7 @@ func (m Model) rowsH() int {
 func (m Model) rules() []ufw.Rule { return m.st.Rules }
 
 func (m Model) clamp() Model {
-	n := len(m.rules())
+	n := m.nRows()
 	if m.cursor >= n {
 		m.cursor = n - 1
 	}
@@ -220,7 +235,8 @@ func errText(err error) string {
 		return i18n.T("rules.ufw_error", "error", ue.Error())
 	}
 	for _, e := range []error{ufw.ErrAction, ufw.ErrDirection, ufw.ErrProto, ufw.ErrPort, ufw.ErrPortProto,
-		ufw.ErrAddress, ufw.ErrFamily, ufw.ErrComment, ufw.ErrPosition, ufw.ErrLimitInOnly} {
+		ufw.ErrAddress, ufw.ErrFamily, ufw.ErrComment, ufw.ErrPosition, ufw.ErrLimitInOnly,
+		ufw.ErrRoute, ufw.ErrRebuild, ufw.ErrNotSame, ufw.ErrNoLog, ErrV6Only} {
 		if errors.Is(err, e) {
 			return i18n.T(e.Error(), "max", ufw.MaxCommentLen)
 		}
@@ -267,10 +283,42 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		m.loadErr = ""
 		m.st, m.loaded, m.docker = msg.st, true, msg.docker
-		if m.details != nil && *m.details >= len(m.st.Rules) {
+		if msg.storeErr == nil {
+			m.disabled = msg.disabled
+		} else if m.msg == "" {
+			m = m.setMsg(i18n.T("disable.store_failed", "error", msg.storeErr.Error()), true)
+		}
+		if m.details != nil && *m.details >= m.nRows() {
 			m.details = nil
 		}
 		return m.clamp(), nil
+
+	case logsMsg:
+		if msg.id != m.logs.loadID {
+			return m, nil
+		}
+		m.logs.loading, m.logs.loaded = false, true
+		m.logs.source = msg.source
+		if msg.err != nil {
+			m.logs.err, m.logs.entries = errText(msg.err), nil
+		} else {
+			m.logs.err, m.logs.entries = "", msg.entries
+		}
+		if m.logs.details != nil && *m.logs.details >= len(m.logs.visible()) {
+			m.logs.details = nil
+		}
+		return m.logsClamp(), nil
+
+	case liveTickMsg:
+		if msg.id != m.logs.liveID || !m.logs.live {
+			return m, nil
+		}
+		next := liveTick(m.logs.liveID)
+		if m.tab != tabLogs || m.logs.loading {
+			return m, next
+		}
+		m, cmd := m.loadLogs()
+		return m, tea.Batch(cmd, next)
 
 	case opDoneMsg:
 		if msg.id != m.opID {
@@ -323,16 +371,42 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 
-	n := len(m.rules())
-	switch k.String() {
-	case "q":
-		return m, tea.Quit
-	case "esc":
-		if m.cancel != nil && m.busy != "" {
-			m.cancel()
-			return m.setMsg(i18n.T("rules.canceling"), false), nil
+	// keys shared by every tab
+	if m.tab != tabLogs || m.logs.details == nil {
+		switch k.String() {
+		case "q":
+			return m, tea.Quit
+		case "esc":
+			if m.cancel != nil && m.busy != "" {
+				m.cancel()
+				return m.setMsg(i18n.T("rules.canceling"), false), nil
+			}
+			m.msg = ""
+			return m, nil
+		case "tab":
+			return m.setTab((m.tab + 1) % numTabs)
+		case "shift+tab":
+			return m.setTab((m.tab + numTabs - 1) % numTabs)
+		case "1":
+			return m.setTab(tabRules)
+		case "2":
+			return m.setTab(tabLogs)
+		case "f2":
+			return m, func() tea.Msg { return OpenSettingsMsg{} }
+		case "u":
+			return m, func() tea.Msg { return OpenUpdaterMsg{UseCached: m.updateTag != ""} }
+		case "f1", "?":
+			m.helpOpen = true
+			return m, nil
 		}
-		m.msg = ""
+	}
+	if m.tab == tabLogs {
+		return m.logsKey(k)
+	}
+
+	n := m.nRows()
+	_, dk, onDisabled := m.disabledAt(m.cursor)
+	switch k.String() {
 	case "up", "k":
 		m.cursor--
 	case "down", "j":
@@ -351,13 +425,20 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 			m.details = &i
 		}
 	case "delete", "d", "backspace":
-		if n > 0 {
+		switch {
+		case onDisabled:
+			return m.askForget(dk)
+		case n > 0:
 			return m.askDelete(m.cursor)
+		}
+	case " ", "space", "x":
+		if n > 0 {
+			return m.toggleRow(m.cursor)
 		}
 	case "n", "insert", "+":
 		return m.openForm(0), nil
 	case "i":
-		if n > 0 {
+		if n > 0 && !onDisabled {
 			return m.openInsert(m.cursor)
 		}
 	case "e":
@@ -369,12 +450,6 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 		if len(m.docker) > 0 {
 			m.dockerOpen = true
 		}
-	case "f2":
-		return m, func() tea.Msg { return OpenSettingsMsg{} }
-	case "u":
-		return m, func() tea.Msg { return OpenUpdaterMsg{UseCached: m.updateTag != ""} }
-	case "f1", "?":
-		m.helpOpen = true
 	}
 	return m.clamp(), nil
 }

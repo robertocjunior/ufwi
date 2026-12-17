@@ -2,6 +2,7 @@ package rules
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"os"
 	"strings"
@@ -26,12 +27,15 @@ func TestMain(m *testing.M) {
 
 // fakeBackend is an in-memory firewall.
 type fakeBackend struct {
-	mu      sync.Mutex
-	st      ufw.Status
-	docker  []ufw.PublishedPort
-	ssh     ufw.SSHContext
-	calls   []string
-	failAdd error
+	mu         sync.Mutex
+	st         ufw.Status
+	docker     []ufw.PublishedPort
+	ssh        ufw.SSHContext
+	calls      []string
+	failAdd    error
+	failVerify error
+	logs       []ufw.LogEntry
+	store      *memStore
 }
 
 const numberedOut = `[ 1] 22/tcp                     ALLOW IN    Anywhere                   # ssh
@@ -81,7 +85,7 @@ func (f *fakeBackend) Add(_ context.Context, r ufw.NewRule) (string, error) {
 }
 
 func (f *fakeBackend) Delete(_ context.Context, r ufw.Rule) (string, error) {
-	f.log("delete " + itoa(r.Num))
+	f.log("delete " + itoa(r.Num) + specSuffix(r))
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, o := range f.st.Rules {
@@ -116,25 +120,62 @@ func (f *fakeBackend) DockerPorts(context.Context) ([]ufw.PublishedPort, error) 
 
 func (f *fakeBackend) SSH(context.Context) ufw.SSHContext { return f.ssh }
 
-func itoa(n int) string { return strings.TrimSpace(strings.Repeat(" ", 0) + fmtInt(n)) }
+func (f *fakeBackend) Verify(_ context.Context, spec []string) error {
+	f.log("verify " + strings.Join(spec, " "))
+	return f.failVerify
+}
 
-func fmtInt(n int) string {
-	if n == 0 {
-		return "0"
+func (f *fakeBackend) AddSpec(_ context.Context, spec []string, pos int) (string, error) {
+	f.log("addspec " + itoa(pos) + " " + strings.Join(spec, " "))
+	r := ufw.ParseAdded("ufw " + strings.Join(spec, " "))[0]
+	r.Spec = nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.st.Rules = ufw.With(f.st.Rules, r, pos)
+	f.renumber()
+	return "Rule inserted", nil
+}
+
+func (f *fakeBackend) SetLogging(_ context.Context, level string) (string, error) {
+	f.log("logging " + level)
+	f.mu.Lock()
+	f.st.Logging = "on (" + level + ")"
+	f.mu.Unlock()
+	return "Logging enabled", nil
+}
+
+func (f *fakeBackend) Logs(context.Context) ([]ufw.LogEntry, string, error) {
+	return f.logs, ufw.SourceJournal, nil
+}
+
+func specSuffix(r ufw.Rule) string {
+	if len(r.Spec) == 0 {
+		return ""
 	}
-	s := ""
-	neg := n < 0
-	if neg {
-		n = -n
+	return " " + strings.Join(r.Spec, " ")
+}
+
+// memStore keeps the disabled rules in memory.
+type memStore struct {
+	mu   sync.Mutex
+	list []config.DisabledRule
+	fail error
+}
+
+func (s *memStore) Load() ([]config.DisabledRule, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]config.DisabledRule(nil), s.list...), nil
+}
+
+func (s *memStore) Save(l []config.DisabledRule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail != nil {
+		return s.fail
 	}
-	for n > 0 {
-		s = string(rune('0'+n%10)) + s
-		n /= 10
-	}
-	if neg {
-		s = "-" + s
-	}
-	return s
+	s.list = append([]config.DisabledRule(nil), l...)
+	return nil
 }
 
 // run executes cmd and feeds every resulting message back into m, like the
@@ -176,7 +217,10 @@ func setup(t *testing.T, f *fakeBackend, w, h int) Model {
 	t.Cleanup(func() { config.Set(orig); i18n.SetLanguage("en") })
 	config.Set(config.Defaults())
 	i18n.SetLanguage("en")
-	m := New(f)
+	if f.store == nil {
+		f.store = &memStore{}
+	}
+	m := New(f, f.store)
 	m, _ = m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m, _ = run(t, m, m.Init())
 	if !m.loaded {
@@ -439,7 +483,7 @@ func TestMouse(t *testing.T) {
 	if m.menu == nil || m.cursor != 1 {
 		t.Fatal("right click opens the menu")
 	}
-	m = click(t, m, m.menuItemID(2), false) // Remove
+	m = click(t, m, m.menuItemID(3), false) // Remove
 	if m.confirm == nil {
 		t.Fatal("menu Remove asks")
 	}
@@ -529,4 +573,171 @@ func TestQuit(t *testing.T) {
 		t.Fatal("q quits")
 	}
 	_ = lipgloss.Width
+}
+
+func TestDisableAndEnableRule(t *testing.T) {
+	f := newFake()
+	m := setup(t, f, 110, 24)
+	m = key(t, m, "down") // 80,443/tcp (twin #4)
+	m = key(t, m, "space")
+	if m.confirm == nil || m.confirm.danger {
+		t.Fatal("disable asks, no SSH risk")
+	}
+	m = key(t, m, "y")
+	want := []string{
+		"verify allow in proto tcp from any to any port 80,443",
+		"delete 4", "delete 2",
+	}
+	if strings.Join(f.calls, "|") != strings.Join(want, "|") {
+		t.Fatalf("calls = %q", f.calls)
+	}
+	if len(m.disabled) != 1 || m.disabled[0].Position != 2 || len(m.Status().Rules) != 2 {
+		t.Fatalf("disabled = %+v rules = %d", m.disabled, len(m.Status().Rules))
+	}
+	v := ansi.Strip(screen(m))
+	for _, s := range []string{"off", "disabled", "1 off", "2 rules · 1 disabled"} {
+		if !strings.Contains(v, s) {
+			t.Errorf("missing %q:\n%s", s, v)
+		}
+	}
+	// the disabled row is the last one; space enables it back at position 2
+	m = key(t, m, "end")
+	f.calls = nil
+	m = key(t, m, "space")
+	if len(f.calls) != 1 || f.calls[0] != "addspec 2 allow in proto tcp from any to any port 80,443" {
+		t.Fatalf("calls = %q", f.calls)
+	}
+	if len(m.disabled) != 0 || len(m.Status().Rules) != 3 || m.Status().Rules[1].To != "80,443/tcp" {
+		t.Fatalf("after enable: %+v", m.Status().Rules)
+	}
+}
+
+func TestDisableFailsSafely(t *testing.T) {
+	f := newFake()
+	f.failVerify = ufw.ErrNotSame
+	m := setup(t, f, 110, 24)
+	m = key(t, m, "down")
+	m = key(t, m, "space")
+	m = key(t, m, "y")
+	if len(f.calls) != 1 || !m.msgErr || len(f.store.list) != 0 {
+		t.Fatalf("a failed check must change nothing: calls=%q msg=%q", f.calls, m.msg)
+	}
+	// store write failure: nothing deleted
+	f.failVerify = nil
+	f.store.fail = errors.New("disk full")
+	f.calls = nil
+	m = key(t, m, "space")
+	m = key(t, m, "y")
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "delete") {
+			t.Fatalf("rule deleted although it could not be saved: %q", f.calls)
+		}
+	}
+}
+
+func TestDisableSSHRuleWarnsAndForget(t *testing.T) {
+	f := newFake()
+	m := setup(t, f, 110, 24)
+	m = key(t, m, "space") // 22/tcp
+	if m.confirm == nil || !m.confirm.danger {
+		t.Fatal("disabling the SSH rule must warn")
+	}
+	m = key(t, m, "esc")
+	f.store.list = []config.DisabledRule{{Spec: []string{"deny", "in", "from", "any", "to", "any", "port", "22"}, Position: 1, To: "22", Action: "DENY", Direction: "IN", From: "Anywhere"}}
+	m, _ = run(t, m, m.Init())
+	m = key(t, m, "end")
+	m = key(t, m, "space") // enabling a deny 22 at the top must warn
+	if m.confirm == nil || !m.confirm.danger {
+		t.Fatal("enabling a rule that blocks SSH must warn")
+	}
+	m = key(t, m, "esc")
+	m = key(t, m, "delete")
+	if m.confirm == nil {
+		t.Fatal("forget asks")
+	}
+	m = key(t, m, "y")
+	if len(f.store.list) != 0 || len(m.disabled) != 0 {
+		t.Fatal("forget removes the entry")
+	}
+}
+
+func TestLogsTab(t *testing.T) {
+	f := newFake()
+	f.logs = []ufw.LogEntry{
+		{Time: "2026-12-17T10:00:01-0300", Action: "BLOCK", In: "eth0", Src: "203.0.113.9", Dst: "10.0.0.2", Proto: "TCP", SPort: "5000", DPort: "3306"},
+		{Time: "2026-12-17T10:00:00-0300", Action: "ALLOW", In: "eth0", Src: "198.51.100.7", Dst: "10.0.0.2", Proto: "TCP", SPort: "5001", DPort: "22"},
+	}
+	m := setup(t, f, 120, 24)
+	m = key(t, m, "2")
+	if m.tab != tabLogs || !m.logs.loaded {
+		t.Fatal("tab 2 loads the logs")
+	}
+	v := ansi.Strip(screen(m))
+	for _, s := range []string{"Logs", "BLOCK", "203.0.113.9:5000", "10.0.0.2:3306", "2 entries", "kernel journal"} {
+		if !strings.Contains(v, s) {
+			t.Errorf("missing %q:\n%s", s, v)
+		}
+	}
+	checkSize(t, screen(m), 120, 24)
+	m = key(t, m, "f") // blocked only
+	if len(m.logs.visible()) != 1 {
+		t.Fatal("filter")
+	}
+	m = key(t, m, "enter")
+	if m.logs.details == nil {
+		t.Fatal("details")
+	}
+	checkSize(t, screen(m), 120, 24)
+	m = key(t, m, "a") // allow 3306 from the source
+	if m.form == nil || m.form.text[fPort] != "3306" || m.form.text[fFrom] != "203.0.113.9" || actions[m.form.action] != "allow" {
+		t.Fatalf("form from log: %+v", m.form)
+	}
+	m = key(t, m, "esc")
+	m = key(t, m, "b")
+	if m.form == nil || actions[m.form.action] != "deny" || m.form.text[fPort] != "" {
+		t.Fatalf("block form: %+v", m.form)
+	}
+	m = key(t, m, "esc")
+	// logging off: L turns it on
+	f.st.Logging = "off"
+	m, _ = run(t, m, m.Init())
+	m = key(t, m, "L")
+	if f.calls[len(f.calls)-1] != "logging low" {
+		t.Fatalf("calls = %q", f.calls)
+	}
+	m = key(t, m, "tab")
+	if m.tab != tabRules {
+		t.Fatal("tab cycles back")
+	}
+	// mouse: clicking the Logs tab
+	m = click(t, m, m.tabID(tabLogs), false)
+	if m.tab != tabLogs {
+		t.Fatal("click tab")
+	}
+	m = key(t, m, "f")
+	m = key(t, m, "f") // back to all
+	m = click(t, m, m.logRowID(1), false)
+	if m.logs.cursor != 1 {
+		t.Fatal("click log row")
+	}
+}
+
+func TestLiveRefresh(t *testing.T) {
+	f := newFake()
+	m := setup(t, f, 100, 24)
+	m = key(t, m, "2")
+	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	if !m.logs.live || cmd == nil {
+		t.Fatal("live on schedules a tick")
+	}
+	before := m.logs.loadID
+	m, _ = m.Update(liveTickMsg{id: m.logs.liveID})
+	if m.logs.loadID == before {
+		t.Fatal("tick reloads")
+	}
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m2, cmd := m.Update(liveTickMsg{id: m.logs.liveID - 1})
+	if cmd != nil || m2.logs.loadID != m.logs.loadID {
+		t.Fatal("stale tick ignored after live off")
+	}
 }

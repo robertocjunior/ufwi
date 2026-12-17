@@ -63,6 +63,14 @@ Press **F1** inside ufwi for the complete list of shortcuts.
   direction, ports (`22`, `80,443`, `6000:6007`), protocol, source, destination and comment.
 - Insert a rule at a position, remove rules (the IPv6 copy goes with it), enable, disable, reload.
 - Works with the firewall inactive too (rules listed from `ufw show added`).
+- **Disable and enable** rules without losing them (`Space`). ufw has no such state: ufwi keeps the
+  rule in `~/.local/state/ufwi/disabled.json`, removes it, and inserts it back at the same position.
+  Rules are checked with `ufw --dry-run` before removal; route rules cannot be disabled.
+
+**Logs**
+- Logs tab (`Tab`): blocked and allowed connections from `/var/log/ufw.log` or, without rsyslog,
+  the kernel journal. Filter, live refresh, details, and allow or block straight from an entry.
+- Turn logging on from the tab (`L`) when it is off.
 
 **Safety**
 - **SSH guard**: before removing a rule, adding a deny/reject rule or enabling the firewall, ufwi

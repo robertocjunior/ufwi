@@ -25,7 +25,7 @@ ufwi is a [Bubble Tea](https://github.com/charmbracelet/bubbletea) application (
 
 `Client` runs every program through a `RunFunc` (injection point for tests), without a shell and
 with `LC_ALL=C`. It exposes `Status`, `Add`, `Delete`, `Enable`, `Disable`, `Reload`,
-`DockerPorts` and `SSH`.
+`DockerPorts`, `SSH`, `Verify`, `AddSpec`, `SetLogging` and `Logs`.
 
 | File | Responsibility |
 |---|---|
@@ -34,10 +34,17 @@ with `LC_ALL=C`. It exposes `Status`, `Add`, `Delete`, `Enable`, `Disable`, `Rel
 | `spec.go` | `NewRule`: validation and ufw arguments |
 | `ssh.go` | SSH session detection and the lockout check (`SSHReachable`, first-match order) |
 | `docker.go` | `docker ps` ports published outside loopback |
+| `logs.go` | Log tail (`/var/log/ufw.log`, else `journalctl -k`) and `[UFW …]` line parsing |
 
 The firewall state is read with `ufw status verbose` plus `ufw status numbered` when active. When
 inactive, ufw does not list rules, so `ufw show added` is parsed instead: those rules carry their
 specification (`Rule.Spec`) and are deleted by specification rather than by number.
+
+ufw has no disabled rules. To disable one, `SpecFromRule` rebuilds its arguments from the listed
+columns, `Verify` runs them with `--dry-run` (ufw must answer "Skipping adding existing rule"),
+the rule is saved with `config.SaveDisabled`, and only then removed. A failed removal drops the
+saved entry again. Enabling runs `ufw insert <old number>`, or appends when that position no
+longer exists. Saved arguments are checked with `ValidSpec` before they run.
 
 ## internal/rules
 
@@ -51,6 +58,8 @@ through the `Backend` interface, which `ufw.Client` implements and tests replace
 | `view.go` | Top bar, toolbar, table, Docker bar, status line, mouse handling |
 | `form.go` | New rule dialog |
 | `dialogs.go` | Confirmation, details, Docker and help dialogs |
+| `disabled.go` | Disable, enable and forget disabled rules (`Store`) |
+| `logs.go` | Logs tab: table, filter, live refresh, details, rule from entry |
 | `menu.go` | Right-click menu |
 | `overlay.go`, `styles.go` | Drawing dialogs over the screen; styles shared with navi's look |
 

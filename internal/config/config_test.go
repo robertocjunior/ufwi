@@ -85,3 +85,27 @@ func TestLoadRejectsSymlinkAndLargeFile(t *testing.T) {
 		t.Error("an oversized config must be rejected")
 	}
 }
+
+func TestDisabledRoundTrip(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state", "disabled.json")
+	if l, err := LoadDisabled(p); err != nil || l != nil {
+		t.Fatalf("missing file: %v %v", l, err)
+	}
+	in := []DisabledRule{{Spec: []string{"allow", "22"}, Position: 3, To: "22", Action: "ALLOW"}}
+	if err := SaveDisabled(p, in); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode().Perm())
+	}
+	out, err := LoadDisabled(p)
+	if err != nil || len(out) != 1 || out[0].Position != 3 || out[0].Spec[1] != "22" {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if err := os.WriteFile(p, []byte("{bad"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadDisabled(p); err == nil {
+		t.Error("invalid JSON must fail (callers then keep the rules untouched)")
+	}
+}

@@ -29,6 +29,13 @@ unknown or invalid values fall back to the defaults.
 The file is written atomically with mode `0600` in a `0700` folder. Files larger than 256 KiB,
 symbolic links and special files are refused.
 
+## Disabled rules
+
+Disabled rules are kept in `~/.local/state/ufwi/disabled.json` (for `sudo ufwi`, root's home),
+written the same way as `config.json`. Each entry holds the ufw arguments, the old position and the
+columns shown in the table. Deleting the file forgets the disabled rules; the firewall is not
+changed.
+
 ## Update check
 
 With `check_updates` on, ufwi sends at most one HTTPS request per 24 hours to `api.github.com`

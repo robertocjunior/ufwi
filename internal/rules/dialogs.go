@@ -9,6 +9,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 
 	"github.com/robertocjunior/ufwi/internal/i18n"
+	"github.com/robertocjunior/ufwi/internal/ufw"
 	"github.com/robertocjunior/ufwi/internal/ui"
 )
 
@@ -107,15 +108,24 @@ func (m Model) confirmView() string {
 
 func (m Model) detailsKey(k tea.KeyMsg) (Model, tea.Cmd) {
 	i := *m.details
+	_, dk, disabled := m.disabledAt(i)
 	switch k.String() {
 	case "esc", "enter", "q":
 		m.details = nil
 	case "delete", "d":
 		m.details = nil
+		if disabled {
+			return m.askForget(dk)
+		}
 		return m.askDelete(i)
-	case "i":
+	case " ", "x":
 		m.details = nil
-		return m.openInsert(i)
+		return m.toggleRow(i)
+	case "i":
+		if !disabled {
+			m.details = nil
+			return m.openInsert(i)
+		}
 	}
 	return m, nil
 }
@@ -125,10 +135,17 @@ func (m Model) detailsMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	i := *m.details
+	_, dk, disabled := m.disabledAt(i)
 	switch {
 	case inZone(m.id("dt:delete"), e):
 		m.details = nil
+		if disabled {
+			return m.askForget(dk)
+		}
 		return m.askDelete(i)
+	case inZone(m.id("dt:toggle"), e):
+		m.details = nil
+		return m.toggleRow(i)
 	case inZone(m.id("dt:insert"), e):
 		m.details = nil
 		return m.openInsert(i)
@@ -139,12 +156,17 @@ func (m Model) detailsMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) detailsView() string {
-	rules := m.rules()
 	i := *m.details
-	if i < 0 || i >= len(rules) {
+	var r ufw.Rule
+	d, _, disabled := m.disabledAt(i)
+	switch {
+	case disabled:
+		r = asRule(d)
+	case i >= 0 && i < len(m.rules()):
+		r = m.rules()[i]
+	default:
 		return ""
 	}
-	r := rules[i]
 	w := m.dialogW(64)
 	lw := 14
 	field := func(label, value string) string {
@@ -165,25 +187,40 @@ func (m Model) detailsView() string {
 	if r.Spec != nil {
 		family = "IPv4 + IPv6"
 	}
-	rows := []string{
-		dialogTitle.Render(ui.Truncate(i18n.T("details.title"), w)), "",
-		field(i18n.T("details.num"), num),
+	rows := []string{dialogTitle.Render(ui.Truncate(i18n.T("details.title"), w)), ""}
+	if disabled {
+		rows = append(rows, warnText.Render(wrap(i18n.T("details.disabled", "date", d.At.Local().Format("2006-01-02 15:04")), w)), "")
+	} else {
+		rows = append(rows, field(i18n.T("details.num"), num))
+	}
+	rows = append(rows,
 		field(i18n.T("details.action"), actionStyle(r.Action).Render(r.Action)),
 		field(i18n.T("details.direction"), dir),
 		field(i18n.T("col.to"), r.To),
 		field(i18n.T("col.from"), r.From),
-		field(i18n.T("details.family"), family),
+	)
+	if !disabled {
+		rows = append(rows, field(i18n.T("details.family"), family))
 	}
 	if r.Log != "" {
 		rows = append(rows, field(i18n.T("details.log"), r.Log))
 	}
 	rows = append(rows, field(i18n.T("col.comment"), orDash(r.Comment)))
-	if r.Spec != nil {
+	if disabled {
+		rows = append(rows, field(i18n.T("details.command"), "ufw "+strings.Join(d.Spec, " ")))
+	} else if r.Spec != nil {
 		rows = append(rows, "", infoStyle.Render(wrap(i18n.T("details.inactive_note"), w)))
 	}
-	bs := []string{zone.Mark(m.id("dt:delete"), btnDanger.Render(i18n.T("rules.delete")+" Del"))}
-	if r.Num > 0 {
-		bs = append(bs, zone.Mark(m.id("dt:insert"), btnNeutral.Render(i18n.T("details.insert")+" i")))
+	toggle := i18n.T("disable.action")
+	if disabled {
+		toggle = i18n.T("enable_rule.action")
+	}
+	bs := []string{
+		zone.Mark(m.id("dt:toggle"), btnNeutral.Render(toggle+" Space")),
+		zone.Mark(m.id("dt:delete"), btnDanger.Render(i18n.T("rules.delete")+" Del")),
+	}
+	if !disabled && r.Num > 0 {
+		bs = append(bs, zone.Mark(m.id("dt:insert"), btnNeutral.Render(i18n.T("details.insert_short")+" i")))
 	}
 	bs = append(bs, zone.Mark(m.id("dt:close"), ui.Button.Render(i18n.T("dialog.close"))))
 	rows = append(rows, "", buttons(w, bs...))
@@ -234,9 +271,12 @@ func helpLines() [][2]string {
 		{"n  Ins", i18n.T("help.new")},
 		{"i", i18n.T("help.insert")},
 		{"Del  d", i18n.T("help.delete")},
+		{i18n.T("help.space"), i18n.T("help.toggle_rule")},
 		{"e", i18n.T("help.toggle")},
 		{"r  F5", i18n.T("help.reload")},
 		{"p", i18n.T("help.docker")},
+		{"Tab  1  2", i18n.T("help.tabs")},
+		{"f  l  a  b  L", i18n.T("help.logs")},
 		{i18n.T("help.right_click"), i18n.T("help.menu")},
 		{"F2", i18n.T("help.settings")},
 		{"u", i18n.T("help.update")},

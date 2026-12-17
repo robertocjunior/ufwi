@@ -31,6 +31,9 @@ var (
 	denyStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F5F")).Bold(true)
 	limitStyle    = lipgloss.NewStyle().Foreground(ui.Warn).Bold(true)
 	warnText      = lipgloss.NewStyle().Foreground(ui.Warn)
+	offStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7580")).Strikethrough(true)
+	tabStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#9AA4AE"))
+	tabActive     = lipgloss.NewStyle().Foreground(white).Background(ui.Accent).Bold(true)
 	dockerBar     = lipgloss.NewStyle().Foreground(lipgloss.Color("#111111")).Background(ui.Warn)
 	inputStyle    = lipgloss.NewStyle().Background(lipgloss.Color("#15202B")).Foreground(white)
 	inputIdle     = lipgloss.NewStyle().Background(lipgloss.Color("#1C2A37")).Foreground(lipgloss.Color("#DDDDDD"))
@@ -58,6 +61,7 @@ func applyAccentStyles() {
 	dialogBox = dialogBox.BorderForeground(ui.Accent)
 	dialogTitle = dialogTitle.Foreground(ui.Accent)
 	chipHot = chipHot.Background(ui.Accent)
+	tabActive = tabActive.Background(ui.Accent)
 	menuHot = menuHot.Background(ui.Accent)
 }
 

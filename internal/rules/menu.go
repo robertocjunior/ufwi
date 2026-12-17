@@ -30,23 +30,43 @@ type ctxMenu struct {
 }
 
 func (m Model) openMenu(x, y, i int) Model {
-	r := m.rules()[i]
-	items := []menuEntry{
-		{label: i18n.T("menu.details"), shortcut: "Enter", action: func(m Model) (Model, tea.Cmd) {
-			d := i
-			m.details = &d
-			return m, nil
-		}},
-		{label: i18n.T("details.insert"), shortcut: "i", disabled: r.Num == 0, action: func(m Model) (Model, tea.Cmd) {
-			return m.openInsert(i)
-		}},
-		{label: i18n.T("rules.delete"), shortcut: "Del", action: func(m Model) (Model, tea.Cmd) {
-			return m.askDelete(i)
-		}},
-		{sep: true},
-		{label: i18n.T("tool.new"), shortcut: "n", action: func(m Model) (Model, tea.Cmd) {
-			return m.openForm(0), nil
-		}},
+	details := menuEntry{label: i18n.T("menu.details"), shortcut: "Enter", action: func(m Model) (Model, tea.Cmd) {
+		d := i
+		m.details = &d
+		return m, nil
+	}}
+	newRule := menuEntry{label: i18n.T("tool.new"), shortcut: "n", action: func(m Model) (Model, tea.Cmd) {
+		return m.openForm(0), nil
+	}}
+	var items []menuEntry
+	if _, k, ok := m.disabledAt(i); ok {
+		items = []menuEntry{
+			details,
+			{label: i18n.T("enable_rule.action"), shortcut: "Space", action: func(m Model) (Model, tea.Cmd) {
+				return m.enableDisabled(k)
+			}},
+			{label: i18n.T("forget.menu"), shortcut: "Del", action: func(m Model) (Model, tea.Cmd) {
+				return m.askForget(k)
+			}},
+			{sep: true},
+			newRule,
+		}
+	} else {
+		r := m.rules()[i]
+		items = []menuEntry{
+			details,
+			{label: i18n.T("disable.action"), shortcut: "Space", action: func(m Model) (Model, tea.Cmd) {
+				return m.askDisable(i)
+			}},
+			{label: i18n.T("details.insert"), shortcut: "i", disabled: r.Num == 0, action: func(m Model) (Model, tea.Cmd) {
+				return m.openInsert(i)
+			}},
+			{label: i18n.T("rules.delete"), shortcut: "Del", action: func(m Model) (Model, tea.Cmd) {
+				return m.askDelete(i)
+			}},
+			{sep: true},
+			newRule,
+		}
 	}
 	m.menu = &ctxMenu{x: x, y: y, items: items, hot: -1}
 	return m
