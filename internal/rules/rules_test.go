@@ -500,9 +500,28 @@ func TestMouse(t *testing.T) {
 	if m.form != nil {
 		t.Fatal("cancel closes the form")
 	}
-	_, quit := run(t, click(t, m, m.toolID("help"), false), nil)
-	if quit {
-		t.Fatal("help must not quit")
+	// app dropdown: Settings, Help, Updates, Quit
+	m = click(t, m, m.appMenuBtnID(), false)
+	if !m.appMenuOpen() || len(m.menu.items) != 5 {
+		t.Fatal("app menu opens")
+	}
+	checkSize(t, screen(m), 120, 24)
+	m = click(t, m, m.appMenuBtnID(), false)
+	if m.menu != nil {
+		t.Fatal("button closes its dropdown")
+	}
+	m = click(t, m, m.appMenuBtnID(), false)
+	m, quit := run(t, click(t, m, m.menuItemID(1), false), nil) // Help
+	if quit || !m.helpOpen {
+		t.Fatal("help item opens help")
+	}
+	m = key(t, m, "esc")
+	m = key(t, m, "f10")
+	screen(m)
+	z := zone.Get(m.menuItemID(4))
+	_, cmd := m.Update(tea.MouseMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
+	if _, quit = run(t, m, cmd); !quit {
+		t.Fatal("quit item quits")
 	}
 }
 

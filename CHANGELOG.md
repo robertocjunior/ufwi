@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- App menu (`Menu ▾` next to the name, or `F10`) with Settings, Help, Check for updates and Quit.
+
+### Changed
+
+- Settings, Help and Quit left the toolbar for the app menu (their keys still work).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
@@ -35,6 +45,7 @@ All notable changes to this project are documented in this file. The format is b
 - Mouse support, right-click menu, help popup, settings panel and self-update.
 - English and Portuguese (Brazil) translations.
 
+[0.3.0]: https://github.com/robertocjunior/ufwi/releases/tag/v0.3.0
 [0.2.0]: https://github.com/robertocjunior/ufwi/releases/tag/v0.2.0
 [0.1.1]: https://github.com/robertocjunior/ufwi/releases/tag/v0.1.1
 [0.1.0]: https://github.com/robertocjunior/ufwi/releases/tag/v0.1.0

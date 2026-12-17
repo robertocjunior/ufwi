@@ -276,6 +276,7 @@ func helpLines() [][2]string {
 		{"r  F5", i18n.T("help.reload")},
 		{"p", i18n.T("help.docker")},
 		{"Tab  1  2", i18n.T("help.tabs")},
+		{"F10", i18n.T("help.app_menu")},
 		{"f  l  a  b  L", i18n.T("help.logs")},
 		{i18n.T("help.right_click"), i18n.T("help.menu")},
 		{"F2", i18n.T("help.settings")},

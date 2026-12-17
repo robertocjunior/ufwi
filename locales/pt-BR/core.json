@@ -182,5 +182,9 @@
     "one": "{count} registro",
     "other": "{count} registros"
   },
-  "logs.hints": "↑↓ Selecionar · Enter Detalhes · f Filtro · l Ao vivo · a Liberar · b Bloquear · Tab Regras"
+  "logs.hints": "↑↓ Selecionar · Enter Detalhes · f Filtro · l Ao vivo · a Liberar · b Bloquear · Tab Regras",
+  "menu.app": "Menu",
+  "menu.check_updates": "Verificar atualizações",
+  "menu.check_updates_avail": "Atualizar para {version}",
+  "help.app_menu": "Abrir o menu do app"
 }

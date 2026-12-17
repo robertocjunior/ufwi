@@ -391,6 +391,8 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 			return m.setTab(tabRules)
 		case "2":
 			return m.setTab(tabLogs)
+		case "f10", "alt+m":
+			return m.openAppMenu(), nil
 		case "f2":
 			return m, func() tea.Msg { return OpenSettingsMsg{} }
 		case "u":

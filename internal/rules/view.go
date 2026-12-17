@@ -32,9 +32,6 @@ func (m Model) tools() []tool {
 		{"new", "tool.new", "n"},
 		{"toggle", toggle, "e"},
 		{"reload", "tool.reload", "r"},
-		{"settings", "tool.settings", "F2"},
-		{"help", "tool.help", "F1"},
-		{"quit", "tool.quit", "q"},
 	}
 }
 
@@ -75,6 +72,12 @@ func (m Model) View() string {
 		out = m.overlayCentered(out, m.formView())
 	case m.menu != nil:
 		out = m.overlayMenu(out)
+		if m.appMenuOpen() {
+			// keep the button clickable: the overlay strips the background zones
+			if _, rest, ok := strings.Cut(out, "\n"); ok {
+				out = m.renderTopBar(m.layoutW()) + "\n" + rest
+			}
+		}
 	case m.details != nil:
 		out = m.overlayCentered(out, m.detailsView())
 	case m.dockerOpen:
@@ -93,7 +96,11 @@ func (m Model) View() string {
 
 // renderTopBar: name, state badge, default policies, update badge.
 func (m Model) renderTopBar(W int) string {
-	left := ui.Title.Render(appName) + " "
+	btn := topMenuBtn
+	if m.appMenuOpen() {
+		btn = topMenuBtnOpen
+	}
+	left := ui.Title.Render(appName) + " " + zone.Mark(m.appMenuBtnID(), btn.Render(i18n.T("menu.app")+" ▾")) + " "
 	switch {
 	case !m.loaded && m.loadErr == "":
 		left += infoStyle.Render(i18n.T("rules.loading"))
@@ -310,6 +317,10 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 	case m.form != nil:
 		return m.formMouse(e)
 	case m.menu != nil:
+		if m.appMenuOpen() && isClick(e) && inZone(m.appMenuBtnID(), e) {
+			m.menu = nil // the button closes its own dropdown
+			return m, nil
+		}
 		return m.menuMouse(e)
 	case m.details != nil:
 		return m.detailsMouse(e)
@@ -323,6 +334,9 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 	}
 
 	if isClick(e) {
+		if inZone(m.appMenuBtnID(), e) {
+			return m.openAppMenu(), nil
+		}
 		for i := 0; i < numTabs; i++ {
 			if inZone(m.tabID(i), e) {
 				return m.setTab(i)
@@ -399,13 +413,6 @@ func (m Model) runTool(id string) (Model, tea.Cmd) {
 	case "reload":
 		m.msg = ""
 		return m.reload()
-	case "settings":
-		return m, func() tea.Msg { return OpenSettingsMsg{} }
-	case "help":
-		m.helpOpen = true
-		return m, nil
-	case "quit":
-		return m, tea.Quit
 	case "lfilter":
 		m.logs.filter = (m.logs.filter + 1) % numFilters
 		m.logs.cursor, m.logs.offset = 0, 0

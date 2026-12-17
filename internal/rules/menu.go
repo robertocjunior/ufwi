@@ -9,6 +9,7 @@ import (
 	zone "github.com/lrstanley/bubblezone"
 
 	"github.com/robertocjunior/ufwi/internal/i18n"
+	"github.com/robertocjunior/ufwi/internal/ui"
 )
 
 // menuAction runs the chosen option (the menu is already closed).
@@ -26,7 +27,39 @@ type menuEntry struct {
 type ctxMenu struct {
 	x, y  int
 	items []menuEntry
-	hot   int // highlighted item; -1 = none
+	hot   int  // highlighted item; -1 = none
+	app   bool // the app dropdown, opened by the top-bar button
+}
+
+func (m Model) appMenuBtnID() string { return m.prefix + "appbtn" }
+
+// appMenuOpen reports whether the app dropdown is showing.
+func (m Model) appMenuOpen() bool { return m.menu != nil && m.menu.app }
+
+// openAppMenu opens the app dropdown under the top-bar button.
+func (m Model) openAppMenu() Model {
+	upd := i18n.T("menu.check_updates")
+	if m.updateTag != "" {
+		upd = i18n.T("menu.check_updates_avail", "version", ui.Sanitize(m.updateTag))
+	}
+	items := []menuEntry{
+		{label: i18n.T("tool.settings"), shortcut: "F2", action: func(m Model) (Model, tea.Cmd) {
+			return m, func() tea.Msg { return OpenSettingsMsg{} }
+		}},
+		{label: i18n.T("tool.help"), shortcut: "F1", action: func(m Model) (Model, tea.Cmd) {
+			m.helpOpen = true
+			return m, nil
+		}},
+		{label: upd, shortcut: "u", action: func(m Model) (Model, tea.Cmd) {
+			return m, func() tea.Msg { return OpenUpdaterMsg{UseCached: m.updateTag != ""} }
+		}},
+		{sep: true},
+		{label: i18n.T("tool.quit"), shortcut: "q", action: func(m Model) (Model, tea.Cmd) {
+			return m, tea.Quit
+		}},
+	}
+	m.menu = &ctxMenu{x: lipgloss.Width(ui.Title.Render(appName)) + 1, y: 1, items: items, hot: -1, app: true}
+	return m
 }
 
 func (m Model) openMenu(x, y, i int) Model {

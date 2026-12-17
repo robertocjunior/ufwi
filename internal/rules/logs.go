@@ -232,7 +232,7 @@ func (m Model) logTools() []tool {
 	if m.loaded && (m.st.Logging == "" || strings.HasPrefix(m.st.Logging, "off")) {
 		ts = append(ts, tool{"llogging", "logs.enable_logging", "L"})
 	}
-	return append(ts, tool{"settings", "tool.settings", "F2"}, tool{"help", "tool.help", "F1"}, tool{"quit", "tool.quit", "q"})
+	return ts
 }
 
 func (m Model) logColumns(W int) (t, act, iface, src, dst, proto int) {

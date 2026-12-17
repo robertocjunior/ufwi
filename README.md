@@ -82,6 +82,7 @@ Press **F1** inside ufwi for the complete list of shortcuts.
 
 **Interface**
 - Mouse throughout: click, double-click, right-click menu, wheel, toolbar buttons.
+- App menu (`Menu ▾` next to the name, or `F10`): settings, help, check for updates, quit.
 - Settings panel (`F2` or `ufwi --config`): language, accent color, SSH guard, Docker check,
   mouse hover, double-click speed, update check.
 - Self-update with checksum verification (`u` or `ufwi --update`).

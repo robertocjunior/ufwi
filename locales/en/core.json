@@ -182,5 +182,9 @@
     "one": "{count} entry",
     "other": "{count} entries"
   },
-  "logs.hints": "↑↓ Select · Enter Details · f Filter · l Live · a Allow · b Block · Tab Rules"
+  "logs.hints": "↑↓ Select · Enter Details · f Filter · l Live · a Allow · b Block · Tab Rules",
+  "menu.app": "Menu",
+  "menu.check_updates": "Check for updates",
+  "menu.check_updates_avail": "Update to {version}",
+  "help.app_menu": "Open the app menu"
 }
