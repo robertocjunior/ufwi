@@ -234,7 +234,6 @@ func helpLines() [][2]string {
 		{"n  Ins", i18n.T("help.new")},
 		{"i", i18n.T("help.insert")},
 		{"Del  d", i18n.T("help.delete")},
-		{"c", i18n.T("help.cloudflare")},
 		{"e", i18n.T("help.toggle")},
 		{"r  F5", i18n.T("help.reload")},
 		{"p", i18n.T("help.docker")},

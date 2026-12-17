@@ -1,6 +1,5 @@
 {
   "tool.new": "+ New rule",
-  "tool.cloudflare": "Cloudflare",
   "tool.enable": "Enable",
   "tool.disable": "Disable",
   "tool.reload": "Reload",
@@ -91,15 +90,6 @@
   "form.hint_address": "any, an address (203.0.113.5) or a network (203.0.113.0/24).",
   "form.hint_comment": "Optional description, without quotes.",
   "form.hint_buttons": "Enter confirms · Esc cancels · Alt+1/2/3 presets",
-  "cf.title": "Allow Cloudflare",
-  "cf.explain": "Downloads Cloudflare's address ranges (cloudflare.com/ips) and adds one rule per range allowing those ports over TCP.",
-  "cf.note": "Use it when the DNS records are proxied (orange cloud). Rules that already exist are skipped by ufw.",
-  "cf.apply": "Allow",
-  "cf.need_ports": "Enter at least one port.",
-  "cf.fetching": "Downloading Cloudflare's ranges…",
-  "cf.progress": "Cloudflare: adding {done}/{total}…",
-  "cf.done": "Cloudflare: {added} of {total} rules processed.",
-  "cf.failed": "Cloudflare stopped after {added} of {total}: {error}",
   "docker.bar": {
     "one": "Docker publishes {count} port outside UFW's control (p for details)",
     "other": "Docker publishes {count} ports outside UFW's control (p for details)"
@@ -118,7 +108,6 @@
   "help.new": "New rule",
   "help.insert": "Insert a rule above the selected one",
   "help.delete": "Remove the selected rule",
-  "help.cloudflare": "Allow Cloudflare's ranges",
   "help.toggle": "Enable or disable the firewall",
   "help.reload": "Read the rules again",
   "help.docker": "Docker ports outside UFW",

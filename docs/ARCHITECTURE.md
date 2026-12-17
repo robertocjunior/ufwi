@@ -17,7 +17,7 @@ ufwi is a [Bubble Tea](https://github.com/charmbracelet/bubbletea) application (
 | `locales` | Embedded translation files (`locales/<lang>/*.json`) |
 | `internal/app` | Root model; hosts the rules screen, settings panel and updater |
 | `internal/rules` | Main screen: state, rule table, dialogs |
-| `internal/ufw` | Runs ufw, docker and sshd; parses their output; SSH guard; Cloudflare ranges |
+| `internal/ufw` | Runs ufw, docker and sshd; parses their output; SSH guard |
 | `internal/ui` | Colors, terminal-safe text sanitization and truncation |
 | `internal/updater` | Self-update from GitHub Releases |
 
@@ -25,7 +25,7 @@ ufwi is a [Bubble Tea](https://github.com/charmbracelet/bubbletea) application (
 
 `Client` runs every program through a `RunFunc` (injection point for tests), without a shell and
 with `LC_ALL=C`. It exposes `Status`, `Add`, `Delete`, `Enable`, `Disable`, `Reload`,
-`DockerPorts`, `SSH` and `CloudflareRanges`.
+`DockerPorts` and `SSH`.
 
 | File | Responsibility |
 |---|---|
@@ -34,7 +34,6 @@ with `LC_ALL=C`. It exposes `Status`, `Add`, `Delete`, `Enable`, `Disable`, `Rel
 | `spec.go` | `NewRule`: validation and ufw arguments |
 | `ssh.go` | SSH session detection and the lockout check (`SSHReachable`, first-match order) |
 | `docker.go` | `docker ps` ports published outside loopback |
-| `cloudflare.go` | Download and validation of Cloudflare's address ranges |
 
 The firewall state is read with `ufw status verbose` plus `ufw status numbered` when active. When
 inactive, ufw does not list rules, so `ufw show added` is parsed instead: those rules carry their
@@ -48,9 +47,9 @@ through the `Backend` interface, which `ufw.Client` implements and tests replace
 
 | File | Responsibility |
 |---|---|
-| `model.go` | Model, messages, keyboard handling, actions (delete, toggle, add, Cloudflare) |
+| `model.go` | Model, messages, keyboard handling, actions (delete, toggle, add) |
 | `view.go` | Top bar, toolbar, table, Docker bar, status line, mouse handling |
-| `form.go` | New rule and Cloudflare dialogs |
+| `form.go` | New rule dialog |
 | `dialogs.go` | Confirmation, details, Docker and help dialogs |
 | `menu.go` | Right-click menu |
 | `overlay.go`, `styles.go` | Drawing dialogs over the screen; styles shared with navi's look |
@@ -58,9 +57,7 @@ through the `Backend` interface, which `ufw.Client` implements and tests replace
 ### Background work
 
 Every ufw call runs in a `tea.Cmd`. Operations carry an ID so stale results are discarded, and a
-`context.Context` so `Esc` cancels them. The Cloudflare task reports progress through a
-`chan tea.Msg`; `Update` re-arms the read with `waitOp(ch)`. After each operation the state is read
-again.
+`context.Context` so `Esc` cancels them. After each operation the state is read again.
 
 ## Internationalization
 
@@ -72,6 +69,6 @@ ensures every shipped language has the same keys and placeholders as English.
 ## Testing
 
 `go test ./...` runs unit, UI and security tests. Tests never run ufw, docker or sshd and never
-touch the network: `internal/ufw` tests use a fake `RunFunc` and `Fetcher`, and `internal/rules`
+touch the network: `internal/ufw` tests use a fake `RunFunc`, and `internal/rules`
 tests drive the model with key and mouse messages against an in-memory `Backend`. Files named
 `*_sec_test.go` cover security properties and `qa_*_test.go` cover cross-feature scenarios.

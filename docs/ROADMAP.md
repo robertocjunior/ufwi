@@ -24,7 +24,6 @@ by major series in the table below.
 - Application profiles (`ufw app list`) in the new rule dialog.
 - Route (forward) rules.
 - Manage the Docker ports through the `DOCKER-USER` chain.
-- Scheduled refresh of the Cloudflare ranges.
 
 ## Overriding a codename
 

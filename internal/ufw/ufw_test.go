@@ -24,7 +24,7 @@ const numbered = `Status: active
      To                         Action      From
      --                         ------      ----
 [ 1] 22/tcp                     ALLOW IN    Anywhere                   # ssh
-[ 2] 80,443/tcp                 ALLOW IN    173.245.48.0/20            # cloudflare
+[ 2] 80,443/tcp                 ALLOW IN    203.0.113.0/24             # web
 [ 3] Anywhere on eth0           DENY IN     203.0.113.9
 [ 4] 53                         ALLOW OUT   Anywhere                   (out)
 [ 5] OpenSSH                    LIMIT IN    Anywhere                   (log)
@@ -52,7 +52,7 @@ func TestParseNumbered(t *testing.T) {
 	rules := ParseNumbered(numbered)
 	want := []Rule{
 		{Num: 1, To: "22/tcp", Action: "ALLOW", Direction: "IN", From: "Anywhere", Comment: "ssh"},
-		{Num: 2, To: "80,443/tcp", Action: "ALLOW", Direction: "IN", From: "173.245.48.0/20", Comment: "cloudflare"},
+		{Num: 2, To: "80,443/tcp", Action: "ALLOW", Direction: "IN", From: "203.0.113.0/24", Comment: "web"},
 		{Num: 3, To: "Anywhere on eth0", Action: "DENY", Direction: "IN", From: "203.0.113.9"},
 		{Num: 4, To: "53", Action: "ALLOW", Direction: "OUT", From: "Anywhere"},
 		{Num: 5, To: "OpenSSH", Action: "LIMIT", Direction: "IN", From: "Anywhere", Log: "log"},
@@ -116,8 +116,8 @@ func TestNewRuleValidateAndArgs(t *testing.T) {
 		args string
 	}{
 		{NewRule{Action: "allow", Port: "22", Proto: "tcp"}, "allow in proto tcp from any to any port 22"},
-		{NewRule{Action: "allow", Port: "80,443", Proto: "tcp", From: "173.245.48.0/20", Comment: "cloudflare"},
-			"allow in proto tcp from 173.245.48.0/20 to any port 80,443 comment cloudflare"},
+		{NewRule{Action: "allow", Port: "80,443", Proto: "tcp", From: "203.0.113.0/24", Comment: "web"},
+			"allow in proto tcp from 203.0.113.0/24 to any port 80,443 comment web"},
 		{NewRule{Action: "deny", Direction: "out", Port: "25"}, "deny out from any to any port 25"},
 		{NewRule{Action: "limit", Port: "22", Proto: "tcp", Position: 1}, "insert 1 limit in proto tcp from any to any port 22"},
 		{NewRule{Action: "allow", From: "2001:db8::1"}, "allow in from 2001:db8::1 to any"},
@@ -273,18 +273,6 @@ func TestParseDockerPS(t *testing.T) {
 	}
 }
 
-func TestParseRanges(t *testing.T) {
-	ps, err := ParseRanges("173.245.48.0/20\n\n2400:cb00::/32\n")
-	if err != nil || len(ps) != 2 {
-		t.Fatalf("got %v %v", ps, err)
-	}
-	for _, bad := range []string{"0.0.0.0/0", "1.2.3.4/33", "<html>", "10.0.0.0/8\nevil"} {
-		if _, err := ParseRanges(bad); err == nil {
-			t.Errorf("%q accepted", bad)
-		}
-	}
-}
-
 // fakeRun records calls and answers from a table keyed by the joined args.
 type fakeRun struct {
 	calls   []string
@@ -359,23 +347,6 @@ func TestClientCommands(t *testing.T) {
 
 	if _, err := (&Client{}).Status(ctx); !errors.Is(err, ErrNotInstalled) {
 		t.Fatalf("missing ufw: %v", err)
-	}
-}
-
-func TestCloudflareRanges(t *testing.T) {
-	c := &Client{Fetcher: func(_ context.Context, url string) ([]byte, error) {
-		if strings.HasSuffix(url, "v4") {
-			return []byte("173.245.48.0/20\n103.21.244.0/22\n"), nil
-		}
-		return []byte("2400:cb00::/32\n173.245.48.0/20\n"), nil
-	}}
-	ps, err := c.CloudflareRanges(context.Background())
-	if err != nil || len(ps) != 3 {
-		t.Fatalf("got %v %v", ps, err)
-	}
-	c.Fetcher = func(context.Context, string) ([]byte, error) { return []byte("\n"), nil }
-	if _, err := c.CloudflareRanges(context.Background()); !errors.Is(err, ErrNoRanges) {
-		t.Fatalf("empty lists: %v", err)
 	}
 }
 

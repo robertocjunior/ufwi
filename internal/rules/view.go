@@ -30,7 +30,6 @@ func (m Model) tools() []tool {
 	}
 	return []tool{
 		{"new", "tool.new", "n"},
-		{"cf", "tool.cloudflare", "c"},
 		{"toggle", toggle, "e"},
 		{"reload", "tool.reload", "r"},
 		{"settings", "tool.settings", "F2"},
@@ -70,8 +69,6 @@ func (m Model) View() string {
 		out = m.overlayCentered(out, m.confirmView())
 	case m.form != nil:
 		out = m.overlayCentered(out, m.formView())
-	case m.cf != nil:
-		out = m.overlayCentered(out, m.cfView())
 	case m.menu != nil:
 		out = m.overlayMenu(out)
 	case m.details != nil:
@@ -246,8 +243,6 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 		return m.confirmMouse(e)
 	case m.form != nil:
 		return m.formMouse(e)
-	case m.cf != nil:
-		return m.cfMouse(e)
 	case m.menu != nil:
 		return m.menuMouse(e)
 	case m.details != nil:
@@ -320,8 +315,6 @@ func (m Model) runTool(id string) (Model, tea.Cmd) {
 	switch id {
 	case "new":
 		return m.openForm(0), nil
-	case "cf":
-		return m.openCloudflare(), nil
 	case "toggle":
 		return m.askToggle()
 	case "reload":

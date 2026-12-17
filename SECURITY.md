@@ -13,7 +13,7 @@ Do not open public issues for security problems. Reports are acknowledged within
 ## Threat model
 
 ufwi runs as root and changes the firewall of servers that are usually reached over SSH. Its output
-sources (ufw, docker, sshd, the Cloudflare range lists, configuration and translation files) are
+sources (ufw, docker, sshd, configuration and translation files) are
 treated as untrusted text. The following protections are in place:
 
 - **No shell**: ufw, docker and sshd run with arguments passed separately, a fixed C locale, a
@@ -27,9 +27,6 @@ treated as untrusted text. The following protections are in place:
   "Cancel" focused. Source-restricted rules count only when the client address is known and inside
   them.
 - **Confirmation**: every change asks first; nothing runs on a single keypress.
-- **Cloudflare ranges**: downloaded only over HTTPS with a timeout and a size cap; any line that is
-  not a valid prefix (or is broader than /8) rejects the whole list, so a tampered response cannot
-  open the firewall to unexpected addresses.
 - **Terminal output**: text from ufw, docker, files and errors is sanitized; ANSI/OSC escape
   sequences, C0/C1 control characters and bidirectional/invisible formatting characters are removed.
 - **Persistence**: settings are written atomically (`0600` file, `0700` folder); reads refuse

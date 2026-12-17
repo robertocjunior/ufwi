@@ -1,6 +1,5 @@
 {
   "tool.new": "+ Nova regra",
-  "tool.cloudflare": "Cloudflare",
   "tool.enable": "Ativar",
   "tool.disable": "Desativar",
   "tool.reload": "Recarregar",
@@ -91,15 +90,6 @@
   "form.hint_address": "any, um endereço (203.0.113.5) ou uma rede (203.0.113.0/24).",
   "form.hint_comment": "Descrição opcional, sem aspas.",
   "form.hint_buttons": "Enter confirma · Esc cancela · Alt+1/2/3 modelos",
-  "cf.title": "Liberar Cloudflare",
-  "cf.explain": "Baixa as faixas de IP da Cloudflare (cloudflare.com/ips) e cria uma regra por faixa liberando essas portas em TCP.",
-  "cf.note": "Use quando os registros DNS estão com proxy (nuvem laranja). Regras que já existem são ignoradas pelo ufw.",
-  "cf.apply": "Liberar",
-  "cf.need_ports": "Informe pelo menos uma porta.",
-  "cf.fetching": "Baixando as faixas da Cloudflare…",
-  "cf.progress": "Cloudflare: adicionando {done}/{total}…",
-  "cf.done": "Cloudflare: {added} de {total} regras processadas.",
-  "cf.failed": "Cloudflare parou após {added} de {total}: {error}",
   "docker.bar": {
     "one": "O Docker publica {count} porta fora do controle do UFW (p para detalhes)",
     "other": "O Docker publica {count} portas fora do controle do UFW (p para detalhes)"
@@ -118,7 +108,6 @@
   "help.new": "Nova regra",
   "help.insert": "Inserir regra acima da selecionada",
   "help.delete": "Remover a regra selecionada",
-  "help.cloudflare": "Liberar as faixas da Cloudflare",
   "help.toggle": "Ativar ou desativar o firewall",
   "help.reload": "Ler as regras de novo",
   "help.docker": "Portas do Docker fora do UFW",

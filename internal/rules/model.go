@@ -6,7 +6,6 @@ package rules
 import (
 	"context"
 	"errors"
-	"net/netip"
 	"sort"
 	"strconv"
 	"time"
@@ -28,7 +27,6 @@ type Backend interface {
 	Disable(ctx context.Context) (string, error)
 	Reload(ctx context.Context) (string, error)
 	DockerPorts(ctx context.Context) ([]ufw.PublishedPort, error)
-	CloudflareRanges(ctx context.Context) ([]netip.Prefix, error)
 	SSH(ctx context.Context) ufw.SSHContext
 }
 
@@ -60,16 +58,6 @@ type (
 		id  int
 		out string
 		err error
-	}
-	cfProgressMsg struct {
-		id          int
-		done, total int
-		ch          chan tea.Msg
-	}
-	cfDoneMsg struct {
-		id           int
-		added, total int
-		err          error
 	}
 )
 
@@ -109,7 +97,6 @@ type Model struct {
 
 	confirm    *confirmState
 	form       *ruleForm
-	cf         *cfForm
 	details    *int // index of the rule shown
 	dockerOpen bool
 	helpOpen   bool
@@ -297,26 +284,6 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		return m.reload()
 
-	case cfProgressMsg:
-		if msg.id != m.opID {
-			return m, nil
-		}
-		m.busy = i18n.T("cf.progress", "done", msg.done, "total", msg.total)
-		return m, waitOp(msg.ch)
-
-	case cfDoneMsg:
-		if msg.id != m.opID {
-			return m, nil
-		}
-		m.busy, m.cancel = "", nil
-		switch {
-		case msg.err != nil:
-			m = m.setMsg(i18n.T("cf.failed", "added", msg.added, "total", msg.total, "error", errText(msg.err)), true)
-		default:
-			m = m.setMsg(i18n.T("cf.done", "added", msg.added, "total", msg.total), false)
-		}
-		return m.reload()
-
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 
@@ -324,17 +291,6 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.handleMouse(msg)
 	}
 	return m, nil
-}
-
-// waitOp reads the next message of a background task.
-func waitOp(ch chan tea.Msg) tea.Cmd {
-	return func() tea.Msg {
-		v, ok := <-ch
-		if !ok {
-			return nil
-		}
-		return v
-	}
 }
 
 func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
@@ -355,8 +311,6 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 		return m.confirmKey(k)
 	case m.form != nil:
 		return m.formKey(k)
-	case m.cf != nil:
-		return m.cfKey(k)
 	case m.menu != nil:
 		return m.menuKey(k)
 	case m.details != nil:
@@ -406,8 +360,6 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 		if n > 0 {
 			return m.openInsert(m.cursor)
 		}
-	case "c":
-		return m.openCloudflare(), nil
 	case "e":
 		return m.askToggle()
 	case "r", "f5":
@@ -535,44 +487,6 @@ func (m Model) submitRule(r ufw.NewRule) (Model, tea.Cmd) {
 		return m, nil
 	}
 	return run(m)
-}
-
-// startCloudflare downloads Cloudflare's ranges and adds one rule per range.
-func (m Model) startCloudflare(ports, comment string) (Model, tea.Cmd) {
-	if m.busy != "" {
-		return m.setMsg(i18n.T("rules.busy"), false), nil
-	}
-	m.opID++
-	id := m.opID
-	ctx, cancel := context.WithCancel(context.Background())
-	m.busy, m.cancel, m.msg = i18n.T("cf.fetching"), cancel, ""
-	b := m.backend
-	ch := make(chan tea.Msg, 1)
-	go func() {
-		defer close(ch)
-		defer cancel()
-		ranges, err := b.CloudflareRanges(ctx)
-		if err != nil {
-			ch <- cfDoneMsg{id: id, err: err}
-			return
-		}
-		added := 0
-		for i, p := range ranges {
-			if ctx.Err() != nil {
-				ch <- cfDoneMsg{id: id, added: added, total: len(ranges), err: ctx.Err()}
-				return
-			}
-			ch <- cfProgressMsg{id: id, done: i, total: len(ranges), ch: ch}
-			proto := "tcp"
-			if _, err := b.Add(ctx, ufw.NewRule{Action: "allow", Direction: "in", Proto: proto, Port: ports, From: p.String(), Comment: comment}); err != nil {
-				ch <- cfDoneMsg{id: id, added: added, total: len(ranges), err: err}
-				return
-			}
-			added++
-		}
-		ch <- cfDoneMsg{id: id, added: added, total: len(ranges)}
-	}()
-	return m, waitOp(ch)
 }
 
 func (m Model) guardOn() bool { return config.Get().SSHGuard }

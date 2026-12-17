@@ -57,12 +57,11 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 
 // Client runs ufw (and docker, sshd) through Run.
 type Client struct {
-	Run     RunFunc
-	UFW     string // ufw binary path
-	Docker  string // docker binary path ("" = not installed)
-	SSHD    string // sshd binary path ("" = not installed)
-	Getenv  func(string) string
-	Fetcher Fetcher
+	Run    RunFunc
+	UFW    string // ufw binary path
+	Docker string // docker binary path ("" = not installed)
+	SSHD   string // sshd binary path ("" = not installed)
+	Getenv func(string) string
 }
 
 // lookPath finds name in PATH or, failing that, in the usual sbin folders
@@ -83,12 +82,11 @@ func lookPath(name string) string {
 // NewClient returns a Client for the real system.
 func NewClient() *Client {
 	return &Client{
-		Run:     ExecRun,
-		UFW:     lookPath("ufw"),
-		Docker:  lookPath("docker"),
-		SSHD:    lookPath("sshd"),
-		Getenv:  os.Getenv,
-		Fetcher: NewHTTPFetcher(),
+		Run:    ExecRun,
+		UFW:    lookPath("ufw"),
+		Docker: lookPath("docker"),
+		SSHD:   lookPath("sshd"),
+		Getenv: os.Getenv,
 	}
 }
 

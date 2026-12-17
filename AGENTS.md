@@ -45,7 +45,7 @@ Report each finding with:
 ## 2. CyberSec Agent (`cybersec-agent`)
 
 ### Mission
-Perform a defensive source-code security audit aligned with `ufwi`'s threat model in [SECURITY.md](SECURITY.md): a root process that changes the firewall of remote servers, reading untrusted output from ufw, docker, sshd, the network and configuration/translation files.
+Perform a defensive source-code security audit aligned with `ufwi`'s threat model in [SECURITY.md](SECURITY.md): a root process that changes the firewall of remote servers, reading untrusted output from ufw, docker, sshd and configuration/translation files.
 
 ### Scope & Required Checklist
 1. **Command Execution**:
@@ -57,7 +57,6 @@ Perform a defensive source-code security audit aligned with `ufwi`'s threat mode
 3. **Terminal Injection (ANSI / OSC / Bidi / Control Characters)**:
    - Every string from ufw, docker, sshd, network responses, `config.json`, locale files or OS errors rendered in the UI MUST pass through `ui.Sanitize`.
 4. **Network Input**:
-   - Cloudflare lists: HTTPS only, timeout, size cap, all-or-nothing validation, no prefix broader than /8.
    - Updater: URL allowlist, checksum verification, atomic replacement.
 5. **Safe Persistence & Symlinks**:
    - Config and state files (`~/.config/ufwi/*`, `~/.local/state/ufwi/*`) use atomic writes (`0600` files, `0700` folders), refuse symlinks/FIFOs/devices on read, and enforce size limits.

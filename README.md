@@ -10,10 +10,10 @@ support, English and Portuguese (Brazil).
 
 ```
  ufwi  ● Active  In: deny · Out: allow · Routed: disabled · Log: on (low)
- + New rule n   Cloudflare c   Disable e   Reload r   Settings F2   Help F1   Quit q
+ + New rule n   Disable e   Reload r   Settings F2   Help F1   Quit q
  #    To                     Action     From                    Comment
  1    22/tcp                 ALLOW IN   Anywhere                ssh
- 2    80,443/tcp             ALLOW IN   173.245.48.0/20         cloudflare
+ 2    80,443/tcp             ALLOW IN   203.0.113.0/24          office
  3    22/tcp (v6)            ALLOW IN   Anywhere (v6)           ssh
  ⚠ Docker publishes 1 port outside UFW's control (p for details)
  ↑↓ Select · Enter Details · Del Remove · n New · F1 Help                     3 rules
@@ -71,10 +71,6 @@ Press **F1** inside ufwi for the complete list of shortcuts.
 - **Docker check**: lists container ports published on public addresses. Docker writes its own
   iptables rules for them, so they are reachable even when UFW blocks the port.
 - Every action asks for confirmation; input is validated before ufw runs; ufw runs without a shell.
-
-**Cloudflare**
-- Downloads Cloudflare's address ranges and adds one rule per range for the ports you choose
-  (for servers behind proxied DNS records), with progress and cancellation.
 
 **Interface**
 - Mouse throughout: click, double-click, right-click menu, wheel, toolbar buttons.

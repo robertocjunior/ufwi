@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -31,7 +30,6 @@ func (stub) Enable(context.Context) (string, error)                   { return "
 func (stub) Disable(context.Context) (string, error)                  { return "", nil }
 func (stub) Reload(context.Context) (string, error)                   { return "", nil }
 func (stub) DockerPorts(context.Context) ([]ufw.PublishedPort, error) { return nil, nil }
-func (stub) CloudflareRanges(context.Context) ([]netip.Prefix, error) { return nil, nil }
 func (stub) SSH(context.Context) ufw.SSHContext                       { return ufw.SSHContext{Ports: []int{22}} }
 
 func TestHostsSettingsPanel(t *testing.T) {

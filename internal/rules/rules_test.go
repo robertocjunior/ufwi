@@ -2,7 +2,6 @@ package rules
 
 import (
 	"context"
-	"errors"
 	"net/netip"
 	"os"
 	"strings"
@@ -31,7 +30,6 @@ type fakeBackend struct {
 	st      ufw.Status
 	docker  []ufw.PublishedPort
 	ssh     ufw.SSHContext
-	ranges  []netip.Prefix
 	calls   []string
 	failAdd error
 }
@@ -115,13 +113,6 @@ func (f *fakeBackend) Disable(context.Context) (string, error) {
 func (f *fakeBackend) Reload(context.Context) (string, error) { f.log("reload"); return "", nil }
 
 func (f *fakeBackend) DockerPorts(context.Context) ([]ufw.PublishedPort, error) { return f.docker, nil }
-
-func (f *fakeBackend) CloudflareRanges(context.Context) ([]netip.Prefix, error) {
-	if f.ranges == nil {
-		return nil, errors.New("offline")
-	}
-	return f.ranges, nil
-}
 
 func (f *fakeBackend) SSH(context.Context) ufw.SSHContext { return f.ssh }
 
@@ -294,7 +285,7 @@ func TestFitsEverySize(t *testing.T) {
 		m := setup(t, f, sz[0], sz[1])
 		m = m.SetUpdateAvailable("v9.9.9")
 		checkSize(t, screen(m), sz[0], sz[1])
-		for _, open := range []string{"enter", "n", "c", "p", "?", "e", "delete"} {
+		for _, open := range []string{"enter", "n", "p", "?", "e", "delete"} {
 			mm := key(t, m, open)
 			checkSize(t, screen(mm), sz[0], sz[1])
 		}
@@ -426,39 +417,6 @@ func TestEnableDisable(t *testing.T) {
 	m = key(t, m, "y")
 	if !m.Status().Active || f.calls[len(f.calls)-1] != "enable" {
 		t.Fatalf("calls = %v", f.calls)
-	}
-}
-
-func TestCloudflare(t *testing.T) {
-	f := newFake()
-	f.ranges = []netip.Prefix{netip.MustParsePrefix("173.245.48.0/20"), netip.MustParsePrefix("2400:cb00::/32")}
-	m := setup(t, f, 100, 30)
-	m = key(t, m, "c")
-	if m.cf == nil || m.cf.ports != "80,443" {
-		t.Fatal("cloudflare dialog")
-	}
-	m = key(t, m, "ctrl+s")
-	if len(f.calls) != 2 || !strings.Contains(f.calls[1], "from 2400:cb00::/32 to any port 80,443 comment cloudflare") {
-		t.Fatalf("calls = %v", f.calls)
-	}
-	if !strings.Contains(m.msg, "2 of 2") || m.busy != "" {
-		t.Fatalf("msg = %q busy = %q", m.msg, m.busy)
-	}
-	// offline: error, nothing added
-	f2 := newFake()
-	m = setup(t, f2, 100, 30)
-	m = key(t, m, "c")
-	m = key(t, m, "ctrl+s")
-	if !m.msgErr || len(f2.calls) != 0 {
-		t.Fatalf("offline: %q %v", m.msg, f2.calls)
-	}
-	// invalid ports stay in the dialog
-	m = key(t, m, "c")
-	m = key(t, m, "ctrl+u")
-	m = typeText(t, m, "80;rm")
-	m = key(t, m, "ctrl+s")
-	if m.cf == nil || m.cf.err == "" {
-		t.Fatal("invalid ports must be refused")
 	}
 }
 
