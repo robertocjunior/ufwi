@@ -1,0 +1,119 @@
+# ufwi
+
+[![CI](https://github.com/robertocjunior/ufwi/actions/workflows/ci.yml/badge.svg)](https://github.com/robertocjunior/ufwi/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/robertocjunior/ufwi?color=3582BD)](https://github.com/robertocjunior/ufwi/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3582BD)](LICENSE)
+
+A clickable terminal interface for [UFW](https://launchpad.net/ufw) (Uncomplicated Firewall),
+made for servers reached over SSH. Single static binary, no runtime dependencies, full mouse
+support, English and Portuguese (Brazil).
+
+```
+ ufwi  ● Active  In: deny · Out: allow · Routed: disabled · Log: on (low)
+ + New rule n   Cloudflare c   Disable e   Reload r   Settings F2   Help F1   Quit q
+ #    To                     Action     From                    Comment
+ 1    22/tcp                 ALLOW IN   Anywhere                ssh
+ 2    80,443/tcp             ALLOW IN   173.245.48.0/20         cloudflare
+ 3    22/tcp (v6)            ALLOW IN   Anywhere (v6)           ssh
+ ⚠ Docker publishes 1 port outside UFW's control (p for details)
+ ↑↓ Select · Enter Details · Del Remove · n New · F1 Help                     3 rules
+```
+
+## Installation
+
+Linux x86_64 or arm64. ufw needs root, so install the binary where root finds it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/robertocjunior/ufwi/main/install.sh | sudo UFWI_INSTALL_DIR=/usr/local/bin sh
+```
+
+The installer downloads the latest release, verifies its SHA-256 checksum and installs the binary
+(default `~/.local/bin`). It never calls `sudo` itself and does not modify shell profiles.
+
+| Variable | Default | Description |
+|---|---|---|
+| `UFWI_VERSION` | latest | Release tag to install, e.g. `v0.1.0` |
+| `UFWI_INSTALL_DIR` | `~/.local/bin` | Installation directory |
+
+Alternatives:
+
+- Go 1.26+: `go install github.com/robertocjunior/ufwi@latest`
+- Manual: download `ufwi_linux_<arch>.tar.gz` from [Releases](https://github.com/robertocjunior/ufwi/releases).
+
+To update, run `sudo ufwi --update` or run the installer again. To uninstall, remove the binary and,
+optionally, `~/.config/ufwi`.
+
+## Usage
+
+```sh
+sudo ufwi        # open the firewall screen (requires root)
+ufwi --config    # open the settings panel
+ufwi --update    # check for and install updates
+ufwi --version
+```
+
+Press **F1** inside ufwi for the complete list of shortcuts.
+
+## Features
+
+**Rules**
+- Firewall state, default policies and logging level at a glance.
+- Rule table with number, destination, action, source and comment; IPv6 copies shown dimmed.
+- New rule dialog with presets (SSH, Web 80/443, my IP): action (allow, deny, reject, limit),
+  direction, ports (`22`, `80,443`, `6000:6007`), protocol, source, destination and comment.
+- Insert a rule at a position, remove rules (the IPv6 copy goes with it), enable, disable, reload.
+- Works with the firewall inactive too (rules listed from `ufw show added`).
+
+**Safety**
+- **SSH guard**: before removing a rule, adding a deny/reject rule or enabling the firewall, ufwi
+  checks — in ufw's first-match order — whether your SSH session would still be allowed, and asks
+  in red when it would not. The SSH port comes from the session (`SSH_CONNECTION`) or `sshd -T`.
+- **Docker check**: lists container ports published on public addresses. Docker writes its own
+  iptables rules for them, so they are reachable even when UFW blocks the port.
+- Every action asks for confirmation; input is validated before ufw runs; ufw runs without a shell.
+
+**Cloudflare**
+- Downloads Cloudflare's address ranges and adds one rule per range for the ports you choose
+  (for servers behind proxied DNS records), with progress and cancellation.
+
+**Interface**
+- Mouse throughout: click, double-click, right-click menu, wheel, toolbar buttons.
+- Settings panel (`F2` or `ufwi --config`): language, accent color, SSH guard, Docker check,
+  mouse hover, double-click speed, update check.
+- Self-update with checksum verification (`u` or `ufwi --update`).
+
+## Configuration
+
+Settings are stored in `~/.config/ufwi/config.json` (for `sudo ufwi`, root's home). See
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every option.
+
+## Languages
+
+The interface follows the system locale by default. Translations are plain JSON files in
+[`locales/`](locales); see [locales/README.md](locales/README.md) to add a language. ufw itself
+always runs with `LC_ALL=C`, so its output is parsed reliably.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the threat model and how to report a vulnerability. Releases ship
+with SHA-256 checksums and signed build provenance attestations (Sigstore):
+
+```sh
+gh attestation verify ufwi_linux_amd64.tar.gz -R robertocjunior/ufwi
+```
+
+## Development
+
+```sh
+git clone https://github.com/robertocjunior/ufwi && cd ufwi
+go test ./...
+go build -o ufwi .
+```
+
+Requires Go 1.26 or later. Tests never run the real ufw. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/ROADMAP.md](docs/ROADMAP.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Copyright © 2026 robertocjunior. Licensed under the
+[GNU Affero General Public License v3.0](LICENSE).

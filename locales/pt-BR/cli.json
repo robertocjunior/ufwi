@@ -1,0 +1,9 @@
+{
+  "cli.usage": "ufwi — interface clicável de terminal para o UFW\n\nUso:\n  sudo ufwi\n  ufwi --config\n  ufwi --update\n\nOpções:\n  --config        abre o painel de configurações\n  --update        verifica e instala atualizações\n  -h, --help      mostra esta ajuda\n  -v, --version   mostra a versão\n\nArquivo de configurações:\n  {path}\n\nDentro do ufwi, pressione F1 para ver todos os atalhos.",
+  "cli.no_config_path": "(indisponível: pasta pessoal não encontrada)",
+  "cli.unknown_option": "opção desconhecida: {option}",
+  "cli.unexpected_argument": "argumento inesperado: {argument}",
+  "cli.need_root": "o ufw exige root. Execute: sudo ufwi",
+  "cli.ufw_missing": "o ufw não foi encontrado. Instale com: apt install ufw",
+  "cli.error": "erro: {error}"
+}

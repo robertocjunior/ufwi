@@ -1,0 +1,9 @@
+{
+  "cli.usage": "ufwi — clickable terminal interface for UFW\n\nUsage:\n  sudo ufwi\n  ufwi --config\n  ufwi --update\n\nOptions:\n  --config        open the settings panel\n  --update        check for and install updates\n  -h, --help      show this help\n  -v, --version   show the version\n\nSettings file:\n  {path}\n\nInside ufwi, press F1 to see all shortcuts.",
+  "cli.no_config_path": "(unavailable: home folder not found)",
+  "cli.unknown_option": "unknown option: {option}",
+  "cli.unexpected_argument": "unexpected argument: {argument}",
+  "cli.need_root": "ufw requires root. Run: sudo ufwi",
+  "cli.ufw_missing": "ufw was not found. Install it with: apt install ufw",
+  "cli.error": "error: {error}"
+}

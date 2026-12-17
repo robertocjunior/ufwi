@@ -1,0 +1,139 @@
+name: Release
+
+# Publishes a release when a vX.Y.Z tag is pushed:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Tags with a suffix (v0.1.0-rc.1) are published as pre-releases.
+on:
+  push:
+    tags: ["v*"]
+
+# No permission by default; each job asks only for what it needs.
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Validate tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          re='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          if ! [[ "$TAG" =~ $re ]]; then echo "invalid release tag: ${TAG}" >&2; exit 1; fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: Vulnerability check (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release and upload the assets
+      id-token: write      # OIDC identity for signing (Sigstore)
+      attestations: write  # publish the provenance attestation (SLSA)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Resolve release metadata
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          tag_re='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          if ! [[ "$TAG" =~ $tag_re ]]; then echo "invalid release tag: ${TAG}" >&2; exit 1; fi
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          codename="$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}" | sed -n 's/^Codename:[[:space:]]*//p' | head -n1 | tr -d '\r')"
+          if [ -z "$codename" ] && [ -f docs/ROADMAP.md ]; then
+            major="${TAG#v}"
+            major="${major%%.*}"
+            codename="$(awk -F'|' -v s="\`${major}.x\`" '{gsub(/^[[:space:]]+|[[:space:]]+$/,"",$2); gsub(/^[[:space:]]+|[[:space:]]+$/,"",$3); if ($2 == s) { gsub(/`/,"",$3); print $3; exit }}' docs/ROADMAP.md)"
+          fi
+          # The codename ends up in -ldflags, the release title and GITHUB_ENV: only a
+          # conservative character set is accepted (no quotes, newlines or shell syntax).
+          name_re='^[A-Za-z0-9 ._-]{0,40}$'
+          if ! [[ "$codename" =~ $name_re ]]; then echo "invalid codename" >&2; exit 1; fi
+          if [ -n "$codename" ]; then
+            title="ufwi ${TAG} (${codename})"
+          else
+            title="ufwi ${TAG}"
+          fi
+          echo "Resolved release metadata: tag=${TAG} codename=${codename} title=${title}"
+          {
+            printf 'CODENAME=%s\n' "$codename"
+            printf 'RELEASE_TITLE=%s\n' "$title"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false  # never restore a cache into the job that signs and publishes
+
+      - name: Build (linux amd64 and arm64)
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          # The codename is validated above to [A-Za-z0-9 ._-]; the single quotes keep the
+          # value as one token when the go tool splits -ldflags on spaces.
+          ldflags="-s -w -X main.version=${VERSION} -X 'main.codename=${CODENAME}'"
+          for arch in amd64 arm64; do
+            out="build/ufwi_linux_${arch}"
+            mkdir -p "$out"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
+              go build -trimpath -ldflags "$ldflags" -o "$out/ufwi" .
+            cp README.md LICENSE "$out/"
+            tar -C "$out" -czf "dist/ufwi_linux_${arch}.tar.gz" ufwi README.md LICENSE
+          done
+          cp install.sh dist/
+          cd dist && sha256sum ufwi_linux_*.tar.gz install.sh > checksums.txt && cat checksums.txt
+
+      - name: Attest build provenance (Sigstore/SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/ufwi_linux_*.tar.gz
+            dist/install.sh
+            dist/checksums.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "## Installation"
+            echo
+            echo '```sh'
+            echo "curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | sh"
+            echo '```'
+            echo
+            echo "## Verification"
+            echo
+            echo "SHA-256 checksums are in \`checksums.txt\`, and every asset has a signed provenance attestation (Sigstore / SLSA):"
+            echo
+            echo '```sh'
+            echo "gh attestation verify ufwi_linux_amd64.tar.gz -R ${REPO}"
+            echo '```'
+          } > notes.md
+          flags=()
+          # a tag with a pre-release suffix (v1.2.3-rc.1) is published as a pre-release,
+          # which the updater never offers to users on a stable version
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --verify-tag --title "${RELEASE_TITLE}" --notes-file notes.md --generate-notes "${flags[@]}"

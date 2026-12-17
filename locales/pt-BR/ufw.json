@@ -1,0 +1,12 @@
+{
+  "ufw.err_action": "Escolha uma ação válida.",
+  "ufw.err_direction": "Escolha entrada ou saída.",
+  "ufw.err_proto": "Escolha TCP, UDP ou qualquer.",
+  "ufw.err_port": "Porta inválida. Use números de 1 a 65535, listas (80,443) ou faixas (6000:6007), até 15 portas.",
+  "ufw.err_port_proto": "Listas e faixas de portas exigem TCP ou UDP.",
+  "ufw.err_address": "Endereço inválido. Use any, um IP ou uma rede em notação CIDR.",
+  "ufw.err_family": "Origem e destino precisam ser ambos IPv4 ou ambos IPv6.",
+  "ufw.err_comment": "O comentário aceita até {max} caracteres imprimíveis, sem aspas nem barra invertida.",
+  "ufw.err_position": "Posição inválida.",
+  "ufw.err_limit_in": "Limitar só funciona para tráfego de entrada."
+}

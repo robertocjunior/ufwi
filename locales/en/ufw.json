@@ -1,0 +1,12 @@
+{
+  "ufw.err_action": "Choose a valid action.",
+  "ufw.err_direction": "Choose incoming or outgoing.",
+  "ufw.err_proto": "Choose TCP, UDP or any.",
+  "ufw.err_port": "Invalid port. Use numbers from 1 to 65535, lists (80,443) or ranges (6000:6007), up to 15 ports.",
+  "ufw.err_port_proto": "Port lists and ranges need TCP or UDP.",
+  "ufw.err_address": "Invalid address. Use any, an IP address or a network in CIDR notation.",
+  "ufw.err_family": "Source and destination must both be IPv4 or both IPv6.",
+  "ufw.err_comment": "The comment accepts up to {max} printable characters, without quotes or backslashes.",
+  "ufw.err_position": "Invalid position.",
+  "ufw.err_limit_in": "Limit only works for incoming traffic."
+}
