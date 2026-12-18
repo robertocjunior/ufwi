@@ -784,7 +784,6 @@ func useDir(t *testing.T) string {
 	return dir
 }
 
-
 func TestExportRules(t *testing.T) {
 	dir := useDir(t)
 	f := newFake()
