@@ -3,6 +3,7 @@ package rules
 import (
 	"context"
 	"errors"
+	"github.com/muesli/termenv"
 	"net/netip"
 	"os"
 	"strings"
@@ -758,5 +759,17 @@ func TestLiveRefresh(t *testing.T) {
 	m2, cmd := m.Update(liveTickMsg{id: m.logs.liveID - 1})
 	if cmd != nil || m2.logs.loadID != m.logs.loadID {
 		t.Fatal("stale tick ignored after live off")
+	}
+}
+
+func TestDetailsShowActionWithoutEscapes(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256) // tests run without a terminal: force colors
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	m := setup(t, newFake(), 100, 24)
+	m = key(t, m, "enter")
+	v := ansi.Strip(screen(m))
+	if strings.Contains(v, "[0m") || strings.Contains(v, "38;5") || !strings.Contains(v, "ALLOW") {
+		t.Fatalf("escape codes shown as text:\n%s", v)
 	}
 }

@@ -194,7 +194,7 @@ func (m Model) detailsView() string {
 		rows = append(rows, field(i18n.T("details.num"), num))
 	}
 	rows = append(rows,
-		field(i18n.T("details.action"), actionStyle(r.Action).Render(r.Action)),
+		labelStyle.Render(cell(i18n.T("details.action"), lw))+actionStyle(r.Action).Render(ui.Truncate(ui.Sanitize(r.Action), max(w-lw, 1))),
 		field(i18n.T("details.direction"), dir),
 		field(i18n.T("col.to"), r.To),
 		field(i18n.T("col.from"), r.From),
