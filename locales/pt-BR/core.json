@@ -186,5 +186,60 @@
   "menu.app": "Menu",
   "menu.check_updates": "Verificar atualizações",
   "menu.check_updates_avail": "Atualizar para {version}",
-  "help.app_menu": "Abrir o menu do app"
+  "help.app_menu": "Abrir o menu do app",
+  "col.num": "#",
+  "transfer.menu_export": "Exportar regras…",
+  "transfer.menu_import": "Importar regras…",
+  "transfer.export_title": "Exportar regras",
+  "transfer.import_title": "Importar regras",
+  "transfer.export_intro": "Marque as regras que serão exportadas e depois escolha onde salvar.",
+  "transfer.import_intro": "Regras em {path}. Marque as que serão adicionadas.",
+  "transfer.col_line": "Linha",
+  "transfer.next": "Avançar",
+  "transfer.import": "Importar",
+  "transfer.select_all": "Marcar todas",
+  "transfer.select_none": "Desmarcar todas",
+  "transfer.selected": "{n} de {total} marcadas",
+  "transfer.invalid": {
+    "one": "{count} linha não pode ser usada",
+    "other": "{count} linhas não podem ser usadas"
+  },
+  "transfer.none_selected": "Marque pelo menos uma regra (Espaço ou clique).",
+  "transfer.no_rules": "Não há regras para exportar.",
+  "transfer.exported": {
+    "one": "{count} regra exportada para {path}",
+    "other": "{count} regras exportadas para {path}"
+  },
+  "transfer.export_failed": "Não foi possível exportar: {error}",
+  "transfer.overwrite_title": "Substituir arquivo?",
+  "transfer.overwrite": "{path} já existe. Substituir?",
+  "transfer.overwrite_yes": "Substituir",
+  "transfer.read_failed": "Não foi possível ler o arquivo: {error}",
+  "transfer.file_empty": "O arquivo não tem regras.",
+  "transfer.import_question": {
+    "one": "{count} regra será adicionada no fim da lista:",
+    "other": "{count} regras serão adicionadas no fim da lista, nesta ordem:"
+  },
+  "transfer.more": {
+    "one": "… e mais {count}",
+    "other": "… e mais {count}"
+  },
+  "transfer.import_explain": "Regras que já existem são ignoradas pelo ufw.",
+  "transfer.importing": "Importando regras…",
+  "transfer.imported": "Importação: {added} adicionadas, {skipped} já existiam, {failed} com erro.",
+  "files.open_title": "Abrir arquivo de regras",
+  "files.save_title": "Salvar arquivo de regras",
+  "files.open": "Abrir",
+  "files.save": "Salvar",
+  "files.col_name": "Nome",
+  "files.col_size": "Tamanho",
+  "files.col_modified": "Modificado",
+  "files.empty": "Pasta vazia",
+  "files.name": "Nome",
+  "files.need_name": "Digite um nome de arquivo.",
+  "files.save_hint": "Enter abre pastas · Tab troca de campo · {ext} é adicionado quando o nome não tem extensão",
+  "files.open_hint": "Enter abre pastas e arquivos · Backspace sobe uma pasta · Tab troca de campo",
+  "files.show_hidden": "Mostrar ocultos",
+  "files.hide_hidden": "Ocultar ocultos",
+  "help.transfer": "Exportar ou importar regras"
 }

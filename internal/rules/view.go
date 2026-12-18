@@ -65,6 +65,12 @@ func (m Model) View() string {
 	lines = append(lines, m.renderStatus(W))
 	out := strings.Join(lines, "\n")
 
+	if m.pick != nil {
+		out = m.overlayCentered(out, m.pickView())
+	}
+	if m.files != nil {
+		out = m.overlayCentered(out, m.filesView())
+	}
 	switch {
 	case m.confirm != nil:
 		out = m.overlayCentered(out, m.confirmView())
@@ -314,6 +320,10 @@ func (m Model) handleMouse(e tea.MouseMsg) (Model, tea.Cmd) {
 		return m, nil
 	case m.confirm != nil:
 		return m.confirmMouse(e)
+	case m.files != nil:
+		return m.filesMouse(e)
+	case m.pick != nil:
+		return m.pickMouse(e)
 	case m.form != nil:
 		return m.formMouse(e)
 	case m.menu != nil:

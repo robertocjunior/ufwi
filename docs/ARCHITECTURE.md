@@ -46,6 +46,13 @@ the rule is saved with `config.SaveDisabled`, and only then removed. A failed re
 saved entry again. Enabling runs `ufw insert <old number>`, or appends when that position no
 longer exists. Saved arguments are checked with `ValidSpec` before they run.
 
+## internal/rulefile
+
+Rule files: `Format`/`Parse` of one-rule-per-line ufw syntax, `Read` (regular file, at most
+1 MiB, 1000 rules) and `Write` (temporary file and rename in the same folder, so a symbolic link
+at the target is replaced and never followed; mode 0644, owned by `SUDO_UID` under sudo). Every
+line goes through `ufw.ValidSpec` before it can run.
+
 ## internal/rules
 
 `Model` is a value type, as is idiomatic in Bubble Tea: methods return an updated copy. State held
@@ -60,6 +67,8 @@ through the `Backend` interface, which `ufw.Client` implements and tests replace
 | `dialogs.go` | Confirmation, details, Docker and help dialogs |
 | `disabled.go` | Disable, enable and forget disabled rules (`Store`) |
 | `logs.go` | Logs tab: table, filter, live refresh, details, rule from entry |
+| `transfer.go` | Export/import checklist and flows |
+| `files.go` | File dialog (navi-style folder browser) |
 | `menu.go` | Right-click menu |
 | `overlay.go`, `styles.go` | Drawing dialogs over the screen; styles shared with navi's look |
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/robertocjunior/ufwi/internal/config"
 	"github.com/robertocjunior/ufwi/internal/i18n"
+	"github.com/robertocjunior/ufwi/internal/rulefile"
 	"github.com/robertocjunior/ufwi/internal/ufw"
 )
 
@@ -78,6 +79,9 @@ type Model struct {
 	store   Store
 	tab     int
 	logs    logState
+	pick    *pickState
+	files   *fileDialog
+	lastDir string
 
 	width, height int
 
@@ -236,7 +240,8 @@ func errText(err error) string {
 	}
 	for _, e := range []error{ufw.ErrAction, ufw.ErrDirection, ufw.ErrProto, ufw.ErrPort, ufw.ErrPortProto,
 		ufw.ErrAddress, ufw.ErrFamily, ufw.ErrComment, ufw.ErrPosition, ufw.ErrLimitInOnly,
-		ufw.ErrRoute, ufw.ErrRebuild, ufw.ErrNotSame, ufw.ErrNoLog, ErrV6Only} {
+		ufw.ErrRoute, ufw.ErrRebuild, ufw.ErrNotSame, ufw.ErrNoLog, ErrV6Only,
+		rulefile.ErrTooLarge, rulefile.ErrNotRegular, rulefile.ErrNotText, rulefile.ErrBadLine} {
 		if errors.Is(err, e) {
 			return i18n.T(e.Error(), "max", ufw.MaxCommentLen)
 		}
@@ -357,6 +362,10 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	case m.confirm != nil:
 		return m.confirmKey(k)
+	case m.files != nil:
+		return m.filesKey(k)
+	case m.pick != nil:
+		return m.pickKey(k)
 	case m.form != nil:
 		return m.formKey(k)
 	case m.menu != nil:
@@ -391,6 +400,10 @@ func (m Model) handleKey(k tea.KeyMsg) (Model, tea.Cmd) {
 			return m.setTab(tabRules)
 		case "2":
 			return m.setTab(tabLogs)
+		case "ctrl+e":
+			return m.openExport()
+		case "ctrl+o":
+			return m.openImport()
 		case "f10", "alt+m":
 			return m.openAppMenu(), nil
 		case "f2":

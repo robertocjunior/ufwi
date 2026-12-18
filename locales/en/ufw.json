@@ -12,5 +12,9 @@
   "ufw.err_route": "Route (forward) rules cannot be disabled by ufwi.",
   "ufw.err_rebuild": "ufwi could not rebuild this rule as a ufw command, so it cannot disable it safely.",
   "ufw.err_not_same": "The rebuilt rule does not match the one in ufw (checked with --dry-run). Nothing was changed.",
-  "ufw.err_no_log": "No log found: /var/log/ufw.log does not exist and journalctl is not installed."
+  "ufw.err_no_log": "No log found: /var/log/ufw.log does not exist and journalctl is not installed.",
+  "rulefile.err_too_large": "The file is too large (over 1 MiB or 1000 rules).",
+  "rulefile.err_not_regular": "This is not a regular file.",
+  "rulefile.err_not_text": "This is not a text file.",
+  "rulefile.err_bad_line": "not a ufw rule"
 }

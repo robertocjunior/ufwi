@@ -6,6 +6,7 @@ import (
 	"github.com/muesli/termenv"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -503,7 +504,7 @@ func TestMouse(t *testing.T) {
 	}
 	// app dropdown: Settings, Help, Updates, Quit
 	m = click(t, m, m.appMenuBtnID(), false)
-	if !m.appMenuOpen() || len(m.menu.items) != 5 {
+	if !m.appMenuOpen() || len(m.menu.items) != 8 {
 		t.Fatal("app menu opens")
 	}
 	checkSize(t, screen(m), 120, 24)
@@ -512,14 +513,14 @@ func TestMouse(t *testing.T) {
 		t.Fatal("button closes its dropdown")
 	}
 	m = click(t, m, m.appMenuBtnID(), false)
-	m, quit := run(t, click(t, m, m.menuItemID(1), false), nil) // Help
+	m, quit := run(t, click(t, m, m.menuItemID(4), false), nil) // Help
 	if quit || !m.helpOpen {
 		t.Fatal("help item opens help")
 	}
 	m = key(t, m, "esc")
 	m = key(t, m, "f10")
 	screen(m)
-	z := zone.Get(m.menuItemID(4))
+	z := zone.Get(m.menuItemID(7))
 	_, cmd := m.Update(tea.MouseMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
 	if _, quit = run(t, m, cmd); !quit {
 		t.Fatal("quit item quits")
@@ -771,5 +772,133 @@ func TestDetailsShowActionWithoutEscapes(t *testing.T) {
 	v := ansi.Strip(screen(m))
 	if strings.Contains(v, "[0m") || strings.Contains(v, "38;5") || !strings.Contains(v, "ALLOW") {
 		t.Fatalf("escape codes shown as text:\n%s", v)
+	}
+}
+
+func useDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	prev := workDir
+	workDir = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { workDir = prev })
+	return dir
+}
+
+
+func TestExportRules(t *testing.T) {
+	dir := useDir(t)
+	f := newFake()
+	m := setup(t, f, 120, 30)
+	m = key(t, m, "ctrl+e")
+	if m.pick == nil || !m.pick.export || len(m.pick.items) != 2 {
+		t.Fatalf("export list without IPv6 copies: %+v", m.pick)
+	}
+	checkSize(t, screen(m), 120, 30)
+	m = key(t, m, "enter")
+	if m.files != nil || !m.msgErr {
+		t.Fatal("nothing checked: Next must refuse")
+	}
+	m = key(t, m, "down")
+	m = key(t, m, "space") // only 80,443
+	if got := m.pick.selected(); len(got) != 1 || got[0][len(got[0])-1] != "80,443" {
+		t.Fatalf("selected %q", got)
+	}
+	m = key(t, m, "enter")
+	if m.files == nil || !m.files.save || m.files.dir != dir || !strings.HasSuffix(m.files.name, ".ufw") {
+		t.Fatalf("save dialog: %+v", m.files)
+	}
+	checkSize(t, screen(m), 120, 30)
+	m = key(t, m, "esc")
+	if m.pick == nil || len(m.pick.selected()) != 1 {
+		t.Fatal("cancel returns to the list, selection kept")
+	}
+	m = key(t, m, "enter")
+	m = key(t, m, "ctrl+u")
+	m = typeText(t, m, "web")
+	m = key(t, m, "enter")
+	b, err := os.ReadFile(filepath.Join(dir, "web.ufw"))
+	if err != nil || !strings.Contains(string(b), "\nallow in proto tcp from any to any port 80,443\n") || !strings.HasPrefix(string(b), "# ufwi rules") {
+		t.Fatalf("file: %q %v", b, err)
+	}
+	if m.files != nil || m.pick != nil || m.msgErr {
+		t.Fatalf("done: %q", m.msg)
+	}
+	// export again to the same name: asks before replacing
+	m = key(t, m, "ctrl+e")
+	m = key(t, m, "a")
+	m = key(t, m, "enter")
+	m = key(t, m, "ctrl+u")
+	m = typeText(t, m, "web")
+	m = key(t, m, "enter")
+	if m.confirm == nil {
+		t.Fatal("overwrite must ask")
+	}
+	m = key(t, m, "y")
+	if b, _ := os.ReadFile(filepath.Join(dir, "web.ufw")); !strings.Contains(string(b), "port 22 comment 'ssh'") {
+		t.Fatalf("replaced file: %s", b)
+	}
+}
+
+func TestImportRules(t *testing.T) {
+	dir := useDir(t)
+	os.Mkdir(filepath.Join(dir, "sub"), 0o755)
+	text := "# mine\nallow in proto tcp from any to any port 8080\nsudo ufw deny from 198.51.100.7\ninsert 1 allow 22\n"
+	os.WriteFile(filepath.Join(dir, "sub", "in.ufw"), []byte(text), 0o600)
+	f := newFake()
+	m := setup(t, f, 120, 30)
+	m = key(t, m, "ctrl+o")
+	if m.files == nil || m.files.save {
+		t.Fatal("open dialog")
+	}
+	checkSize(t, screen(m), 120, 30)
+	// double-click the folder, then the file
+	m = click(t, m, m.fileRowID(1), false) // 0 is ".."
+	m = click(t, m, m.fileRowID(1), false)
+	if m.files == nil || m.files.dir != filepath.Join(dir, "sub") {
+		t.Fatalf("enter folder: %+v", m.files)
+	}
+	m = key(t, m, "down")
+	m = key(t, m, "enter")
+	if m.pick == nil || m.pick.export || len(m.pick.items) != 3 || len(m.pick.selected()) != 2 {
+		t.Fatalf("import list: %+v", m.pick)
+	}
+	v := ansi.Strip(screen(m))
+	if !strings.Contains(v, "[-]") || !strings.Contains(v, "2 of 2 selected") {
+		t.Errorf("list:\n%s", v)
+	}
+	m = key(t, m, "enter")
+	if m.confirm == nil {
+		t.Fatal("import asks")
+	}
+	f.calls = nil
+	m = key(t, m, "y")
+	want := "addspec 0 allow in proto tcp from any to any port 8080|addspec 0 deny from 198.51.100.7"
+	if strings.Join(f.calls, "|") != want {
+		t.Fatalf("calls %q", f.calls)
+	}
+	if !strings.Contains(m.msg, "2 added") {
+		t.Errorf("msg %q", m.msg)
+	}
+	// crumbs: clicking "/" goes to the root
+	m = key(t, m, "ctrl+o")
+	m = click(t, m, m.fileCrumbID(0), false)
+	if m.files.dir != "/" {
+		t.Fatalf("crumb: %q", m.files.dir)
+	}
+	m = key(t, m, "esc")
+	if m.files != nil {
+		t.Fatal("esc closes")
+	}
+}
+
+func TestImportRefusesBinary(t *testing.T) {
+	dir := useDir(t)
+	os.WriteFile(filepath.Join(dir, "x.ufw"), []byte("allow 22\x00"), 0o600)
+	m := setup(t, newFake(), 100, 24)
+	m = key(t, m, "ctrl+o")
+	m = typeText(t, m, "x.ufw")
+	m = key(t, m, "enter")
+	if m.pick != nil || !m.msgErr {
+		t.Fatalf("binary file accepted: %q", m.msg)
 	}
 }

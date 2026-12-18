@@ -260,3 +260,10 @@ func splitArgs(s string) []string {
 	}
 	return out
 }
+
+// RuleFromSpec returns the rule described by ufw arguments, for display.
+func RuleFromSpec(spec []string) Rule { return ruleFromSpec(spec) }
+
+// SplitArgs splits a command line into words, honoring single and double
+// quotes (as ufw's own output quotes comments).
+func SplitArgs(s string) []string { return splitArgs(s) }

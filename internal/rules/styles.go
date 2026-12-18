@@ -34,6 +34,15 @@ var (
 	offStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7580")).Strikethrough(true)
 	topMenuBtn     = lipgloss.NewStyle().Foreground(lipgloss.Color("#DCE3EA")).Padding(0, 1)
 	topMenuBtnOpen = lipgloss.NewStyle().Foreground(white).Background(ui.Accent).Bold(true).Padding(0, 1)
+	addrBg         = lipgloss.Color("#222830")
+	addrBarSt      = lipgloss.NewStyle().Background(addrBg)
+	addrCrumb      = lipgloss.NewStyle().Foreground(lipgloss.Color("#CCCCCC")).Background(addrBg)
+	addrSep        = lipgloss.NewStyle().Foreground(ui.Muted).Background(addrBg)
+	cursorIdle     = lipgloss.NewStyle().Background(lipgloss.Color("#2A343E"))
+	iconStyle      = lipgloss.NewStyle().Foreground(ui.Accent)
+	dirStyle       = lipgloss.NewStyle().Bold(true)
+	fileStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#BBBBBB"))
+	checkOn        = lipgloss.NewStyle().Foreground(ui.Accent).Bold(true)
 	tabStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("#9AA4AE"))
 	tabActive      = lipgloss.NewStyle().Foreground(white).Background(ui.Accent).Bold(true)
 	dockerBar      = lipgloss.NewStyle().Foreground(lipgloss.Color("#111111")).Background(ui.Warn)
@@ -66,6 +75,8 @@ func applyAccentStyles() {
 	tabActive = tabActive.Background(ui.Accent)
 	topMenuBtnOpen = topMenuBtnOpen.Background(ui.Accent)
 	menuHot = menuHot.Background(ui.Accent)
+	iconStyle = iconStyle.Foreground(ui.Accent)
+	checkOn = checkOn.Foreground(ui.Accent)
 }
 
 // padRight pads s with spaces to visual width w (s must already fit).

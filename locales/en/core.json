@@ -186,5 +186,60 @@
   "menu.app": "Menu",
   "menu.check_updates": "Check for updates",
   "menu.check_updates_avail": "Update to {version}",
-  "help.app_menu": "Open the app menu"
+  "help.app_menu": "Open the app menu",
+  "col.num": "#",
+  "transfer.menu_export": "Export rules…",
+  "transfer.menu_import": "Import rules…",
+  "transfer.export_title": "Export rules",
+  "transfer.import_title": "Import rules",
+  "transfer.export_intro": "Check the rules to export, then choose where to save them.",
+  "transfer.import_intro": "Rules in {path}. Check the ones to add.",
+  "transfer.col_line": "Line",
+  "transfer.next": "Next",
+  "transfer.import": "Import",
+  "transfer.select_all": "Select all",
+  "transfer.select_none": "Select none",
+  "transfer.selected": "{n} of {total} selected",
+  "transfer.invalid": {
+    "one": "{count} line cannot be used",
+    "other": "{count} lines cannot be used"
+  },
+  "transfer.none_selected": "Check at least one rule (Space or click).",
+  "transfer.no_rules": "There are no rules to export.",
+  "transfer.exported": {
+    "one": "{count} rule exported to {path}",
+    "other": "{count} rules exported to {path}"
+  },
+  "transfer.export_failed": "Could not export: {error}",
+  "transfer.overwrite_title": "Replace file?",
+  "transfer.overwrite": "{path} already exists. Replace it?",
+  "transfer.overwrite_yes": "Replace",
+  "transfer.read_failed": "Could not read the file: {error}",
+  "transfer.file_empty": "The file has no rules.",
+  "transfer.import_question": {
+    "one": "{count} rule will be added at the end of the list:",
+    "other": "{count} rules will be added at the end of the list, in this order:"
+  },
+  "transfer.more": {
+    "one": "… and {count} more",
+    "other": "… and {count} more"
+  },
+  "transfer.import_explain": "Rules that already exist are skipped by ufw.",
+  "transfer.importing": "Importing rules…",
+  "transfer.imported": "Import: {added} added, {skipped} already existed, {failed} failed.",
+  "files.open_title": "Open rule file",
+  "files.save_title": "Save rule file",
+  "files.open": "Open",
+  "files.save": "Save",
+  "files.col_name": "Name",
+  "files.col_size": "Size",
+  "files.col_modified": "Modified",
+  "files.empty": "Empty folder",
+  "files.name": "Name",
+  "files.need_name": "Type a file name.",
+  "files.save_hint": "Enter opens folders · Tab moves between fields · {ext} is added when the name has no extension",
+  "files.open_hint": "Enter opens folders and files · Backspace goes up · Tab moves between fields",
+  "files.show_hidden": "Show hidden",
+  "files.hide_hidden": "Hide hidden",
+  "help.transfer": "Export or import rules"
 }

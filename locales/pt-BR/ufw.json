@@ -12,5 +12,9 @@
   "ufw.err_route": "Regras de rota (forward) não podem ser desativadas pelo ufwi.",
   "ufw.err_rebuild": "O ufwi não conseguiu reconstruir esta regra como comando do ufw, então não pode desativá-la com segurança.",
   "ufw.err_not_same": "A regra reconstruída não é igual à do ufw (verificado com --dry-run). Nada foi alterado.",
-  "ufw.err_no_log": "Nenhum log encontrado: /var/log/ufw.log não existe e o journalctl não está instalado."
+  "ufw.err_no_log": "Nenhum log encontrado: /var/log/ufw.log não existe e o journalctl não está instalado.",
+  "rulefile.err_too_large": "O arquivo é grande demais (mais de 1 MiB ou 1000 regras).",
+  "rulefile.err_not_regular": "Isto não é um arquivo comum.",
+  "rulefile.err_not_text": "Isto não é um arquivo de texto.",
+  "rulefile.err_bad_line": "não é uma regra do ufw"
 }

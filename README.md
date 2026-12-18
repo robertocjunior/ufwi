@@ -67,6 +67,21 @@ Press **F1** inside ufwi for the complete list of shortcuts.
   rule in `~/.local/state/ufwi/disabled.json`, removes it, and inserts it back at the same position.
   Rules are checked with `ufw --dry-run` before removal; route rules cannot be disabled.
 
+**Export and import**
+- Check the rules to export and save them to a `.ufw` file; import picks a file and lets you check
+  which of its rules to add. The file dialog works like navi's: clickable path, folders, name field.
+- Rule files are plain text, one rule per line, in ufw's own syntax:
+
+  ```
+  # ufwi rules — exported 2026-12-18 09:00 from vps
+  allow in proto tcp from any to any port 22 comment 'ssh'
+  deny in from 203.0.113.0/24 to any
+  ```
+
+  Edit them by hand: `#` starts a comment, `sudo ufw` in front is accepted, and order matters
+  (first match wins). Lines that are not a rule ufw can add (`delete`, `insert`, `reset`,
+  options) are shown and skipped.
+
 **Logs**
 - Logs tab (`Tab`): blocked and allowed connections from `/var/log/ufw.log` or, without rsyslog,
   the kernel journal. Filter, live refresh, details, and allow or block straight from an entry.
