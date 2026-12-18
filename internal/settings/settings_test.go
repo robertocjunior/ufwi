@@ -345,6 +345,9 @@ func TestMouse(t *testing.T) {
 	if m.Dirty() {
 		t.Fatalf("Save button did not save: %q", m.msg)
 	}
+	if !m.Done() || !m.WasSaved() {
+		t.Fatal("Save must close the panel")
+	}
 	if _, err := os.Stat(m.path); err != nil {
 		t.Fatal(err)
 	}

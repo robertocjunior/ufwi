@@ -354,7 +354,7 @@ func (m Model) save() (Model, tea.Cmd) {
 	m.saved = m.cfg
 	m.wasSaved = true
 	m.msg, m.msgErr = i18n.T("settings.saved"), false
-	return m, nil
+	return m.quit() // saving closes the panel
 }
 
 func (m Model) quit() (Model, tea.Cmd) {
